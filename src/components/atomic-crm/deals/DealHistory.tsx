@@ -1,4 +1,6 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useGetList, useLocaleState, useTranslate } from "ra-core";
+import { useState } from "react";
 
 import { formatRelativeDate } from "../misc/RelativeDate";
 import { useConfigurationContext } from "../root/ConfigurationContext";
@@ -6,13 +8,17 @@ import { useGetSalesName } from "../sales/useGetSalesName";
 import type { DealStageHistory } from "../types";
 import { findDealLabel } from "./dealUtils";
 
-/** Who changed the owner or the stage of the deal, when and why. */
+/**
+ * Who changed the owner or the stage of the deal, when and why. The list is folded: it is not what a
+ * person comes to the card for, so it opens on demand and loads only then.
+ */
 export const DealHistory = ({
   dealId,
 }: {
   dealId: DealStageHistory["deal_id"];
 }) => {
   const translate = useTranslate();
+  const [open, setOpen] = useState(false);
   const { data, isPending } = useGetList<DealStageHistory>(
     "deal_stage_history",
     {
@@ -20,23 +26,38 @@ export const DealHistory = ({
       sort: { field: "id", order: "DESC" },
       pagination: { page: 1, perPage: 100 },
     },
+    { enabled: open },
   );
+  const Chevron = open ? ChevronDown : ChevronRight;
 
   return (
     <section aria-label={translate("crm.deal_history.title")}>
-      <h3 className="mb-2 text-sm font-semibold">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Chevron className="h-4 w-4" />
         {translate("crm.deal_history.title")}
-      </h3>
-      {isPending ? null : !data?.length ? (
-        <p className="text-sm text-muted-foreground">
-          {translate("crm.deal_history.empty")}
-        </p>
-      ) : (
-        <ol className="flex flex-col gap-2">
-          {data.map((entry) => (
-            <HistoryEntry key={entry.id} entry={entry} />
-          ))}
-        </ol>
+        {open && data?.length ? (
+          <span className="font-normal">({data.length})</span>
+        ) : null}
+      </button>
+      {open && (
+        <div className="mt-2">
+          {isPending ? null : !data?.length ? (
+            <p className="text-sm text-muted-foreground">
+              {translate("crm.deal_history.empty")}
+            </p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {data.map((entry) => (
+                <HistoryEntry key={entry.id} entry={entry} />
+              ))}
+            </ol>
+          )}
+        </div>
       )}
     </section>
   );
