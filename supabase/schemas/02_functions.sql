@@ -814,7 +814,6 @@ declare
   v_new_ids bigint[];
   v_pos integer;
   v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
-  v_order_stage text;
 begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
@@ -844,10 +843,10 @@ begin
   end if;
 
   -- The handoff to production has its own command and does not move the card.
-  -- A deal is finished when the workshop has finished its order
+  -- A deal is finished when the workshops have finished all their tasks
   if p_to_stage = 'won' and v_deal.stage <> 'won' then
-    select o.stage into v_order_stage from public.production_orders o where o.deal_id = p_deal_id;
-    if v_order_stage is distinct from 'ready' then
+    if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id)
+       or exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.stage <> 'ready') then
       raise exception 'won_requires_ready_order' using errcode = 'PT422',
         hint = 'A deal becomes won after its production order is ready';
     end if;
@@ -1131,112 +1130,6 @@ CREATE OR REPLACE FUNCTION "private"."order_file_deal_id"("p_name" "text") RETUR
   select case when p_name ~ '^[0-9]{1,18}/' then split_part(p_name, '/', 1)::bigint end
 $$;
 
-CREATE OR REPLACE FUNCTION "public"."handoff_deal_to_production"("p_deal_id" bigint, "p_expected_version" integer, "p_product_name" "text", "p_instructions" "text" DEFAULT NULL::"text", "p_due_date" "date" DEFAULT NULL::"date", "p_files" "jsonb" DEFAULT '[]'::"jsonb", "p_links" "jsonb" DEFAULT '[]'::"jsonb", "p_request_key" "text" DEFAULT NULL::"text") RETURNS "jsonb"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-declare
-  v_uid uuid := (select auth.uid());
-  v_me bigint := private.current_sales_id();
-  v_deal public.deals%rowtype;
-  v_order public.production_orders%rowtype;
-  v_res jsonb;
-  v_name text := nullif(btrim(coalesce(p_product_name, '')), '');
-  v_instructions text := nullif(btrim(coalesce(p_instructions, '')), '');
-  v_files jsonb := coalesce(p_files, '[]'::jsonb);
-  v_links jsonb := coalesce(p_links, '[]'::jsonb);
-  v_item jsonb;
-  v_url text;
-  v_path text;
-  v_customer text;
-begin
-  if v_uid is null or v_me is null then
-    raise exception 'not_authenticated' using errcode = 'PT401';
-  end if;
-  if not private.is_sales_staff() then
-    raise exception 'forbidden' using errcode = 'PT403';
-  end if;
-
-  v_res := private.command_replay(v_uid, p_request_key, 'handoff_deal_to_production');
-  if v_res is not null then
-    return v_res;
-  end if;
-
-  select * into v_deal from public.deals where id = p_deal_id for update;
-  if not found or v_deal.archived_at is not null then
-    raise exception 'deal_not_found' using errcode = 'PT404';
-  end if;
-
-  -- A second request, or a second window, gets the same order
-  select * into v_order from public.production_orders o where o.deal_id = p_deal_id;
-  if found then
-    return private.command_store(v_uid, p_request_key, 'handoff_deal_to_production', p_deal_id, jsonb_build_object(
-      'order_id', v_order.id, 'deal_id', p_deal_id, 'version', v_deal.version, 'stage', v_deal.stage,
-      'order_stage', v_order.stage, 'replayed', true));
-  end if;
-
-  if p_expected_version is null or v_deal.version <> p_expected_version then
-    raise exception 'deal_version_conflict' using errcode = 'PT409';
-  end if;
-  if v_deal.stage not in ('order', 'design-task', 'design-in-progress', 'design-ready', 'approval', 'approved', 'contract-signed') then
-    raise exception 'order_stage_required' using errcode = 'PT422',
-      hint = 'Move the deal to "order" before the handoff';
-  end if;
-  if v_name is null then
-    raise exception 'product_name_required' using errcode = 'PT422';
-  end if;
-  if jsonb_typeof(v_files) <> 'array' or jsonb_typeof(v_links) <> 'array'
-     or jsonb_array_length(v_files) > 30 or jsonb_array_length(v_links) > 30 then
-    raise exception 'invalid_materials' using errcode = 'PT422';
-  end if;
-
-  for v_item in select * from jsonb_array_elements(v_links) loop
-    v_url := btrim(coalesce(v_item ->> 'url', ''));
-    if v_url !~ '^https?://[^[:space:]]+$' then
-      raise exception 'invalid_link' using errcode = 'PT422';
-    end if;
-  end loop;
-  for v_item in select * from jsonb_array_elements(v_files) loop
-    v_path := coalesce(v_item ->> 'path', '');
-    if private.order_file_deal_id(v_path) is distinct from p_deal_id
-       or not exists (select 1 from storage.objects so where so.bucket_id = 'order-files' and so.name = v_path) then
-      raise exception 'invalid_file' using errcode = 'PT422';
-    end if;
-  end loop;
-
-  select coalesce(nullif(btrim(co.name), ''), nullif(btrim(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')), ''), '')
-    into v_customer
-  from (select 1) x
-    left join public.companies co on co.id = v_deal.company_id
-    left join public.contacts c on c.id = v_deal.contact_ids[1];
-
-  insert into public.production_orders (deal_id, product_name, instructions, due_date, customer_name, files_count, links_count, handed_off_by)
-  values (p_deal_id, v_name, v_instructions, p_due_date, coalesce(v_customer, ''),
-          jsonb_array_length(v_files), jsonb_array_length(v_links), v_me)
-  returning * into v_order;
-
-  insert into public.production_order_materials (order_id, kind, file_path, file_name, file_size, mime_type)
-  select v_order.id, 'file', f ->> 'path', coalesce(nullif(btrim(f ->> 'name'), ''), f ->> 'path'),
-         nullif(f ->> 'size', '')::bigint, nullif(f ->> 'type', '')
-  from jsonb_array_elements(v_files) f;
-  insert into public.production_order_materials (order_id, kind, url, label)
-  select v_order.id, 'link', btrim(l ->> 'url'), nullif(btrim(coalesce(l ->> 'label', '')), '')
-  from jsonb_array_elements(v_links) l;
-
-  insert into public.order_stage_history (order_id, event, to_stage, changed_by)
-  values (v_order.id, 'created', 'accepted', v_me);
-
-  -- The card stays where it is: it only gets the mark "sent to production"
-  update public.deals set sent_to_production_at = now(), updated_at = now() where id = p_deal_id;
-  perform private.log_deal_event(p_deal_id, 'handoff', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me, v_name);
-
-  select * into v_deal from public.deals where id = p_deal_id;
-  return private.command_store(v_uid, p_request_key, 'handoff_deal_to_production', p_deal_id, jsonb_build_object(
-    'order_id', v_order.id, 'deal_id', p_deal_id, 'version', v_deal.version, 'stage', v_deal.stage,
-    'order_stage', v_order.stage, 'replayed', false));
-end;
-$$;
-
 CREATE OR REPLACE FUNCTION "public"."transition_production_order"("p_order_id" bigint, "p_expected_version" integer, "p_to_stage" "text", "p_request_key" "text" DEFAULT NULL::"text") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1253,10 +1146,7 @@ begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  if not private.is_production_staff() then
-    raise exception 'forbidden' using errcode = 'PT403';
-  end if;
-  if p_to_stage is null or p_to_stage not in ('accepted', 'in-progress', 'ready') then
+  if p_to_stage is null or p_to_stage not in ('in-progress', 'ready') then
     raise exception 'invalid_stage' using errcode = 'PT422';
   end if;
 
@@ -1268,6 +1158,10 @@ begin
   select * into v_order from public.production_orders where id = p_order_id for update;
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
+  end if;
+  -- only the people of the workshop of the task move it (the owner holds every role)
+  if not private.has_shop_role(v_order.shop) then
+    raise exception 'forbidden' using errcode = 'PT403';
   end if;
 
   -- Two people dropped the card on the same column: the second one changes nothing and notifies nobody
@@ -1299,7 +1193,7 @@ begin
     if v_manager is not null then
       insert into public.notification_events (recipient_sales_id, kind, order_id, deal_id, ready_cycle, payload)
       values (v_manager, 'order_ready', v_order.id, v_order.deal_id, v_order.ready_cycle,
-              jsonb_build_object('order_number', v_order.id, 'customer_name', v_order.customer_name, 'product_name', v_order.product_name))
+              jsonb_build_object('order_number', v_order.deal_id, 'shop', v_order.shop, 'customer_name', v_order.customer_name, 'product_name', v_order.product_name))
       on conflict (order_id, ready_cycle, kind) do nothing;
       v_notified := true;
     end if;
@@ -1418,6 +1312,15 @@ begin
   returning id into v_payment_id;
 
   v_paid := v_paid + case when p_kind = 'refund' then - p_amount else p_amount end;
+  -- The full payment closes the reminder "get the payment", with a record in the history
+  if v_deal.amount is not null and v_paid >= v_deal.amount then
+    update public.tasks set done_date = now()
+      where deal_id = p_deal_id and type = 'payment' and done_date is null;
+    if found then
+      perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+        'Полная оплата: напоминание «Получить оплату» закрыто');
+    end if;
+  end if;
   return private.command_store(v_uid, p_request_key, 'register_payment', p_deal_id, jsonb_build_object(
     'payment_id', v_payment_id, 'deal_id', p_deal_id, 'paid', v_paid,
     'balance', case when v_deal.amount is null then null else v_deal.amount - v_paid end,
@@ -1766,5 +1669,248 @@ begin
   on conflict (code) do update
     set label = excluded.label, is_active = excluded.is_active, position = excluded.position;
   return jsonb_build_object('code', p_code);
+end;
+$$;
+
+-- A workshop in the sense of the roles: typography, wide-format, signs
+CREATE OR REPLACE FUNCTION "private"."has_shop_role"("p_shop" "text") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select private.has_role(case p_shop
+    when 'typography' then 'shop_typography'
+    when 'wide-format' then 'shop_wide_format'
+    when 'signs' then 'shop_signs'
+  end)
+$$;
+
+-- Sends a part of the deal to one workshop: a copy of the card with its own task and materials.
+-- A repeated request for the same workshop answers with the same task; p_reorder adds a further one.
+CREATE OR REPLACE FUNCTION "public"."send_to_workshop"("p_deal_id" bigint, "p_shop" "text", "p_product_name" "text", "p_instructions" "text" DEFAULT NULL::"text", "p_due_date" "date" DEFAULT NULL::"date", "p_one_c_number" "text" DEFAULT NULL::"text", "p_files" "jsonb" DEFAULT '[]'::"jsonb", "p_links" "jsonb" DEFAULT '[]'::"jsonb", "p_payment_due_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_reorder" boolean DEFAULT false, "p_request_key" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_order public.production_orders%rowtype;
+  v_res jsonb;
+  v_name text := nullif(btrim(coalesce(p_product_name, '')), '');
+  v_instructions text := nullif(btrim(coalesce(p_instructions, '')), '');
+  v_one_c text := nullif(btrim(coalesce(p_one_c_number, '')), '');
+  v_files jsonb := coalesce(p_files, '[]'::jsonb);
+  v_links jsonb := coalesce(p_links, '[]'::jsonb);
+  v_item jsonb;
+  v_url text;
+  v_path text;
+  v_customer text;
+  v_paid bigint;
+  v_seq integer;
+  v_payment_task bigint;
+  v_label text;
+begin
+  if v_uid is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not private.is_sales_staff() then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_shop is null or p_shop not in ('typography', 'wide-format', 'signs') then
+    raise exception 'invalid_shop' using errcode = 'PT422';
+  end if;
+
+  v_res := private.command_replay(v_uid, p_request_key, 'send_to_workshop');
+  if v_res is not null then
+    return v_res;
+  end if;
+
+  -- the lock serializes the sendings of one deal: two identical requests give one task
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if v_deal.stage not in ('order', 'design-task', 'design-in-progress', 'design-ready', 'approval', 'approved', 'contract-signed') then
+    raise exception 'order_stage_required' using errcode = 'PT422',
+      hint = 'Move the deal to "order" before sending it to a workshop';
+  end if;
+
+  select * into v_order from public.production_orders o
+    where o.deal_id = p_deal_id and o.shop = p_shop order by o.sequence desc limit 1;
+  if found and not coalesce(p_reorder, false) then
+    return private.command_store(v_uid, p_request_key, 'send_to_workshop', p_deal_id, jsonb_build_object(
+      'order_id', v_order.id, 'deal_id', p_deal_id, 'shop', v_order.shop, 'sequence', v_order.sequence,
+      'stage', v_order.stage, 'replayed', true));
+  end if;
+  v_seq := case when found then v_order.sequence + 1 else 1 end;
+
+  if v_name is null then
+    raise exception 'product_name_required' using errcode = 'PT422';
+  end if;
+  if length(coalesce(v_instructions, '')) > 4000 or length(coalesce(v_one_c, '')) > 40 then
+    raise exception 'text_too_long' using errcode = 'PT422';
+  end if;
+  if jsonb_typeof(v_files) <> 'array' or jsonb_typeof(v_links) <> 'array'
+     or jsonb_array_length(v_files) > 30 or jsonb_array_length(v_links) > 30 then
+    raise exception 'invalid_materials' using errcode = 'PT422';
+  end if;
+  -- wide format printing and signs do not accept a task without the file with the sizes and the specification
+  if p_shop in ('wide-format', 'signs') and jsonb_array_length(v_files) = 0 then
+    raise exception 'file_required' using errcode = 'PT422';
+  end if;
+
+  for v_item in select * from jsonb_array_elements(v_links) loop
+    v_url := btrim(coalesce(v_item ->> 'url', ''));
+    if v_url !~ '^https?://[^[:space:]]+$' then
+      raise exception 'invalid_link' using errcode = 'PT422';
+    end if;
+  end loop;
+  for v_item in select * from jsonb_array_elements(v_files) loop
+    v_path := coalesce(v_item ->> 'path', '');
+    if private.order_file_deal_id(v_path) is distinct from p_deal_id
+       or not exists (select 1 from storage.objects so where so.bucket_id = 'order-files' and so.name = v_path) then
+      raise exception 'invalid_file' using errcode = 'PT422';
+    end if;
+  end loop;
+
+  -- A deal that is not paid in full needs the moment of the task "get the payment"; a task that is already there is reused
+  select coalesce(sum(case when dp.kind = 'refund' then - dp.amount else dp.amount end), 0)
+    into v_paid from public.deal_payments dp where dp.deal_id = p_deal_id;
+  if v_deal.amount is null or v_paid < v_deal.amount then
+    select t.id into v_payment_task from public.tasks t
+      where t.deal_id = p_deal_id and t.type = 'payment' and t.done_date is null;
+    if v_payment_task is null then
+      if p_payment_due_at is null then
+        raise exception 'payment_due_required' using errcode = 'PT422';
+      end if;
+      if v_deal.contact_ids is null or array_length(v_deal.contact_ids, 1) is null then
+        raise exception 'contact_required' using errcode = 'PT422';
+      end if;
+      insert into public.tasks (contact_id, deal_id, type, text, due_date, sales_id)
+      values (v_deal.contact_ids[1], p_deal_id, 'payment', 'Получить оплату по заказу «' || v_deal.name || '»',
+              p_payment_due_at, coalesce(v_deal.sales_id, v_me))
+      returning id into v_payment_task;
+      perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+        'Задача «Получить оплату» на ' || to_char(p_payment_due_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'));
+    elsif p_payment_due_at is not null then
+      update public.tasks set due_date = p_payment_due_at where id = v_payment_task and due_date is distinct from p_payment_due_at;
+      if found then
+        perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+          'Срок задачи «Получить оплату» изменён на ' || to_char(p_payment_due_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'));
+      end if;
+    end if;
+  end if;
+
+  select coalesce(nullif(btrim(co.name), ''), nullif(btrim(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')), ''), '')
+    into v_customer
+  from (select 1) x
+    left join public.companies co on co.id = v_deal.company_id
+    left join public.contacts c on c.id = v_deal.contact_ids[1];
+
+  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by)
+  values (p_deal_id, p_shop, v_seq, v_name, v_instructions, p_due_date,
+          case when p_shop = 'typography' then v_one_c end, coalesce(v_customer, ''),
+          jsonb_array_length(v_files), jsonb_array_length(v_links), v_me)
+  returning * into v_order;
+
+  insert into public.production_order_materials (order_id, kind, file_path, file_name, file_size, mime_type)
+  select v_order.id, 'file', f ->> 'path', coalesce(nullif(btrim(f ->> 'name'), ''), f ->> 'path'),
+         nullif(f ->> 'size', '')::bigint, nullif(f ->> 'type', '')
+  from jsonb_array_elements(v_files) f;
+  insert into public.production_order_materials (order_id, kind, url, label)
+  select v_order.id, 'link', btrim(l ->> 'url'), nullif(btrim(coalesce(l ->> 'label', '')), '')
+  from jsonb_array_elements(v_links) l;
+
+  insert into public.order_stage_history (order_id, event, to_stage, changed_by)
+  values (v_order.id, 'created', 'in-progress', v_me);
+
+  -- The deal card stays where it is: it only gets the mark "sent to production"
+  update public.deals set sent_to_production_at = coalesce(sent_to_production_at, now()), updated_at = now() where id = p_deal_id;
+  v_label := case p_shop when 'typography' then 'Типография' when 'wide-format' then 'Широкоформатная печать' else 'Вывески' end;
+  perform private.log_deal_event(p_deal_id, 'handoff', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    v_label || case when v_seq > 1 then ' (дозаказ)' else '' end || ': ' || v_name);
+
+  return private.command_store(v_uid, p_request_key, 'send_to_workshop', p_deal_id, jsonb_build_object(
+    'order_id', v_order.id, 'deal_id', p_deal_id, 'shop', v_order.shop, 'sequence', v_order.sequence,
+    'stage', v_order.stage, 'payment_task_id', v_payment_task, 'replayed', false));
+end;
+$$;
+
+-- Files and links of the deal itself: they can be added at any stage of the pipeline and are kept apart from
+-- the materials of the tasks of the workshops (a workshop reads only the materials of its own task)
+CREATE OR REPLACE FUNCTION "public"."add_deal_material"("p_deal_id" bigint, "p_kind" "text", "p_url" "text" DEFAULT NULL::"text", "p_label" "text" DEFAULT NULL::"text", "p_path" "text" DEFAULT NULL::"text", "p_name" "text" DEFAULT NULL::"text", "p_size" bigint DEFAULT NULL::bigint, "p_mime_type" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_id bigint;
+  v_url text := btrim(coalesce(p_url, ''));
+  v_name text;
+begin
+  if v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  -- the sales people work with every deal, the designer with the deals of the design stages
+  if not (private.is_sales_staff()
+          or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_kind is null or p_kind not in ('file', 'link') then
+    raise exception 'invalid_kind' using errcode = 'PT422';
+  end if;
+  if p_kind = 'link' then
+    if v_url !~ '^https?://[^[:space:]]+$' then
+      raise exception 'invalid_link' using errcode = 'PT422';
+    end if;
+    v_name := coalesce(nullif(btrim(coalesce(p_label, '')), ''), v_url);
+    insert into public.deal_materials (deal_id, kind, url, label, created_by)
+    values (p_deal_id, 'link', v_url, nullif(btrim(coalesce(p_label, '')), ''), v_me)
+    returning id into v_id;
+  else
+    if private.order_file_deal_id(coalesce(p_path, '')) is distinct from p_deal_id
+       or not exists (select 1 from storage.objects so where so.bucket_id = 'order-files' and so.name = p_path) then
+      raise exception 'invalid_file' using errcode = 'PT422';
+    end if;
+    v_name := coalesce(nullif(btrim(coalesce(p_name, '')), ''), p_path);
+    insert into public.deal_materials (deal_id, kind, file_path, file_name, file_size, mime_type, created_by)
+    values (p_deal_id, 'file', p_path, v_name, p_size, nullif(p_mime_type, ''), v_me)
+    returning id into v_id;
+  end if;
+  perform private.log_deal_event(p_deal_id, 'material', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me, 'Добавлено: ' || v_name);
+  return jsonb_build_object('id', v_id, 'deal_id', p_deal_id);
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."remove_deal_material"("p_id" bigint) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_row public.deal_materials%rowtype;
+  v_deal public.deals%rowtype;
+begin
+  if v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_row from public.deal_materials where id = p_id;
+  if not found then
+    raise exception 'material_not_found' using errcode = 'PT404';
+  end if;
+  select * into v_deal from public.deals where id = v_row.deal_id;
+  if not (private.is_sales_staff()
+          or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  delete from public.deal_materials where id = p_id;
+  perform private.log_deal_event(v_row.deal_id, 'material', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    'Удалено: ' || coalesce(v_row.file_name, v_row.label, v_row.url));
+  return jsonb_build_object('id', p_id, 'deal_id', v_row.deal_id);
 end;
 $$;

@@ -139,10 +139,10 @@ alter table public.production_order_materials enable row level security;
 alter table public.order_stage_history enable row level security;
 alter table public.notification_events enable row level security;
 
+-- The sales people see the tasks of every workshop, a workshop employee only the tasks of the own workshop
 create policy "Orders are visible by role" on public.production_orders for select to authenticated using (
-    (select private.is_production_staff())
-    or (select private.is_sales_head())
-    or ((select private.has_role('manager')) and exists (select 1 from public.deals d where d.id = production_orders.deal_id))
+    (select private.is_sales_staff())
+    or (select private.has_shop_role(shop))
 );
 create policy "Materials follow order visibility" on public.production_order_materials for select to authenticated using (
     exists (select 1 from public.production_orders o where o.id = production_order_materials.order_id)
@@ -165,3 +165,9 @@ alter table public.lead_sources enable row level security;
 alter table public.lead_partners enable row level security;
 create policy "Sales staff can read lead sources" on public.lead_sources for select to authenticated using ((select private.is_sales_staff()) or (select private.can_manage_intake()));
 create policy "Sales staff can read lead partners" on public.lead_partners for select to authenticated using ((select private.is_sales_staff()) or (select private.can_manage_intake()));
+
+-- Files and links of the deal: follow the visibility of the deal (the designer sees the deals of the design stages)
+alter table public.deal_materials enable row level security;
+create policy "Deal materials follow deal visibility" on public.deal_materials for select to authenticated using (
+    exists (select 1 from public.deals d where d.id = deal_materials.deal_id)
+);

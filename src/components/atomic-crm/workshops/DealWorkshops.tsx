@@ -1,0 +1,184 @@
+import { Factory, Plus } from "lucide-react";
+import {
+  useGetList,
+  useLocaleState,
+  useTranslate,
+  type Identifier,
+} from "ra-core";
+import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
+import { OrderMaterials } from "../production/OrderMaterials";
+import type { Deal, ProductionOrder } from "../types";
+import { SendToShopDialog, type SendTarget } from "./SendToShopDialog";
+import { SHOPS, canSendToWorkshop, type ShopInfo } from "./shops";
+
+/**
+ * The three workshops of the deal: Typography, Wide format printing, Signs. Each block shows the state
+ * of its tasks and the button that sends a part of the deal there. The parts go separately: to one
+ * workshop, to two or to all three, each with its own materials; the deal card does not move.
+ */
+export const DealWorkshops = ({
+  deal,
+  canSend,
+}: {
+  deal: Deal;
+  canSend: boolean;
+}) => {
+  const translate = useTranslate();
+  const [target, setTarget] = useState<SendTarget | null>(null);
+  const { data } = useGetList<ProductionOrder>("production_orders", {
+    filter: { deal_id: deal.id },
+    pagination: { page: 1, perPage: 100 },
+    sort: { field: "id", order: "ASC" },
+  });
+  const tasks = data ?? [];
+  const sendable = canSendToWorkshop(deal.stage) && !deal.archived_at;
+
+  return (
+    <section
+      aria-label={translate("crm.workshops.title")}
+      className="flex flex-col gap-3"
+    >
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <Factory className="h-4 w-4" />
+        {translate("crm.workshops.title")}
+      </h3>
+      {canSend && !sendable && (
+        <p className="text-xs text-muted-foreground">
+          {translate("crm.workshops.not_yet")}
+        </p>
+      )}
+      <div className="grid gap-3 md:grid-cols-3">
+        {SHOPS.map((shop) => (
+          <ShopBlock
+            key={shop.id}
+            shop={shop}
+            tasks={tasks.filter((task) => task.shop === shop.id)}
+            canSend={canSend && sendable}
+            onSend={(reorder) => setTarget({ deal, shop: shop.id, reorder })}
+          />
+        ))}
+      </div>
+      <SendToShopDialog target={target} onClose={() => setTarget(null)} />
+    </section>
+  );
+};
+
+const ShopBlock = ({
+  shop,
+  tasks,
+  canSend,
+  onSend,
+}: {
+  shop: ShopInfo;
+  tasks: ProductionOrder[];
+  canSend: boolean;
+  onSend: (reorder: boolean) => void;
+}) => {
+  const translate = useTranslate();
+  const [locale = "ru"] = useLocaleState();
+  const timeZone = useCompanyTimeZone();
+  const [open, setOpen] = useState<Identifier | null>(null);
+
+  return (
+    <div
+      data-direction={shop.groupId}
+      className="flex flex-col gap-2 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-[var(--dir-ink)]">
+          {translate(shop.labelKey)}
+        </h4>
+        <Badge variant="outline" className="bg-background/70">
+          {tasks.length === 0
+            ? translate("crm.workshops.not_sent")
+            : translate("crm.workshops.tasks_count", { count: tasks.length })}
+        </Badge>
+      </div>
+
+      {tasks.map((task) => (
+        <div
+          key={task.id}
+          className="flex flex-col gap-1 rounded-md bg-background/80 p-2 text-sm"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">
+              {task.product_name}
+              {task.sequence > 1 && (
+                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                  ({translate("crm.workshops.reorder_n", { n: task.sequence })})
+                </span>
+              )}
+            </span>
+            <Badge variant={task.stage === "ready" ? "default" : "secondary"}>
+              {translate(`crm.order.stages.${task.stage}`)}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {task.due_date
+              ? translate("crm.workshops.due", { date: task.due_date })
+              : translate("crm.order.no_due_date")}
+            {task.one_c_number
+              ? ` · ${translate("crm.workshops.one_c", { number: task.one_c_number })}`
+              : ""}
+            {task.stage === "ready" && task.ready_at
+              ? ` · ${translate("crm.order.ready_at", {
+                  time: formatCompanyDateTime(task.ready_at, locale, timeZone),
+                })}`
+              : ""}
+          </p>
+          <p className="text-xs">
+            {task.files_count > 0
+              ? translate("crm.handoff.files_count", {
+                  count: task.files_count,
+                })
+              : translate("crm.handoff.files_none")}
+            {" · "}
+            {task.links_count > 0
+              ? translate("crm.handoff.links_count", {
+                  count: task.links_count,
+                })
+              : translate("crm.handoff.links_none")}
+          </p>
+          {task.instructions && (
+            <p className="whitespace-pre-line text-xs">{task.instructions}</p>
+          )}
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto self-start p-0 text-xs"
+            onClick={() => setOpen(open === task.id ? null : task.id)}
+          >
+            {translate(
+              open === task.id
+                ? "crm.workshops.hide_materials"
+                : "crm.workshops.show_materials",
+            )}
+          </Button>
+          {open === task.id && <OrderMaterials orderId={task.id} />}
+        </div>
+      ))}
+
+      {canSend && (
+        <Button
+          size="sm"
+          variant={tasks.length === 0 ? "default" : "outline"}
+          className="self-start"
+          onClick={() => onSend(tasks.length > 0)}
+        >
+          {tasks.length === 0 ? (
+            translate("crm.workshops.send", { shop: translate(shop.labelKey) })
+          ) : (
+            <>
+              <Plus className="mr-1 h-4 w-4" />
+              {translate("crm.workshops.add_reorder")}
+            </>
+          )}
+        </Button>
+      )}
+    </div>
+  );
+};

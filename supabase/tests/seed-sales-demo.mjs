@@ -165,9 +165,10 @@ const handed = await signContract(
   "Баннер для ярмарки",
   "+7 900 300-30-02",
 );
-await call(anna.token, "POST", "/rest/v1/rpc/handoff_deal_to_production", {
+await call(anna.token, "POST", "/rest/v1/rpc/send_to_workshop", {
   p_deal_id: handed.deal_id,
-  p_expected_version: handed.version,
+  p_shop: "typography",
+  p_payment_due_at: new Date(Date.now() + 3 * 86400_000).toISOString(),
   p_product_name: "Баннер 2×4 с люверсами",
   p_instructions: "Печать 720 dpi, люверсы каждые 50 см",
   p_due_date: new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10),

@@ -99,6 +99,12 @@ const HistoryEntry = ({ entry }: { entry: DealStageHistory }) => {
     case "handoff":
       text = translate("crm.deal_history.handoff");
       break;
+    case "payment_due":
+      text = translate("crm.deal_history.payment_due");
+      break;
+    case "material":
+      text = translate("crm.deal_history.material");
+      break;
     default:
       text = translate("crm.deal_history.stage", {
         from: stageLabel(entry.from_stage),

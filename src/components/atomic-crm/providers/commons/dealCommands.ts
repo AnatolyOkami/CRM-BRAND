@@ -2,6 +2,7 @@ import type { Identifier } from "ra-core";
 
 import type {
   OrderLink,
+  ProductionShop,
   ProductionStage,
   UploadedOrderFile,
 } from "../../types";
@@ -92,16 +93,26 @@ export type AssignDealParams = {
   requestKey?: string;
 };
 
-export type HandoffParams = {
+export type SendToWorkshopParams = {
   dealId: Identifier;
-  expectedVersion: number;
+  shop: ProductionShop;
   productName: string;
   instructions?: string;
   dueDate?: string | null;
+  /** The number of the order in the accounting system: a typography task only */
+  oneCNumber?: string;
   files: UploadedOrderFile[];
   links: OrderLink[];
+  /** ISO moment of the task "get the payment": asked while the deal is not paid in full */
+  paymentDueAt?: string | null;
+  /** True adds a further task to a workshop that already has one */
+  reorder?: boolean;
   requestKey?: string;
 };
+
+export type AddDealMaterialParams =
+  | { dealId: Identifier; kind: "link"; url: string; label?: string }
+  | { dealId: Identifier; kind: "file"; file: UploadedOrderFile };
 
 export type TransitionOrderParams = {
   orderId: Identifier;

@@ -151,10 +151,11 @@ const FinanceRow = ({ row }: { row: DealFinanceRow }) => {
       </TableCell>
       <TableCell>
         <div>{findDealLabel(dealStages, row.stage) ?? row.stage}</div>
-        {row.order_stage && (
+        {(row.orders_total ?? 0) > 0 && (
           <div className="text-xs text-muted-foreground">
             {translate("crm.analytics.table.workshop", {
-              status: translate(`crm.order.stages.${row.order_stage}`),
+              ready: row.orders_ready ?? 0,
+              total: row.orders_total ?? 0,
             })}
             {row.order_due_date
               ? `, ${translate("crm.analytics.table.workshop_due", {

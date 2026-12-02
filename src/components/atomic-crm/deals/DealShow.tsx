@@ -5,6 +5,7 @@ import {
   InfiniteListBase,
   ShowBase,
   useDataProvider,
+  useGetIdentity,
   useLocaleState,
   useNotify,
   useRecordContext,
@@ -23,6 +24,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 
 import { CompanyAvatar } from "../companies/CompanyAvatar";
+import { hasDesignerRole, hasSalesRole } from "../providers/commons/canAccess";
 import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
 import { getDateFnsLocale } from "../misc/RelativeDate";
 import { DealNotificationBanner } from "../notifications/DealNotificationBanner";
@@ -35,8 +37,9 @@ import { getReplyStatus } from "./boardUtils";
 import { ContactList } from "./ContactList";
 import { DealHistory } from "./DealHistory";
 import { DealIntake } from "./DealIntake";
-import { DealOrderBlock } from "./DealOrderBlock";
 import { DealPayments } from "./DealPayments";
+import { DealMaterials } from "../workshops/DealMaterials";
+import { DealWorkshops } from "../workshops/DealWorkshops";
 import {
   findDealLabel,
   formatDealCategories,
@@ -72,7 +75,12 @@ const DealShowContent = () => {
   const ownerName = useGetSalesName(record?.sales_id ?? undefined, {
     enabled: record?.sales_id != null,
   });
+  const { identity } = useGetIdentity();
   if (!record) return null;
+  // The sales people work with the whole deal; the designer reads the deal and adds files to it
+  const canSell = hasSalesRole(identity?.roles);
+  const canSeeWorkshops = canSell;
+  const canEditMaterials = canSell || hasDesignerRole(identity?.roles);
   const closingDate = record.expected_closing_date;
   const reply = getReplyStatus(record);
 
@@ -235,8 +243,16 @@ const DealShowContent = () => {
             )}
           </div>
 
-          <div className="m-4 empty:hidden">
-            <DealOrderBlock dealId={record.id} />
+          {canSeeWorkshops && (
+            <div className="m-4">
+              <Separator className="mb-4" />
+              <DealWorkshops deal={record} canSend={canSell} />
+            </div>
+          )}
+
+          <div className="m-4">
+            <Separator className="mb-4" />
+            <DealMaterials dealId={record.id} canEdit={canEditMaterials} />
           </div>
 
           <div className="m-4">

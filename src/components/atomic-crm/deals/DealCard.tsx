@@ -38,7 +38,7 @@ import type {
   StaffRoleRecord,
   Task,
 } from "../types";
-import { canHandoff, getReplyStatus } from "./boardUtils";
+import { getReplyStatus } from "./boardUtils";
 import { formatDealCategories } from "./dealUtils";
 import type { useDealBoardCommands } from "./useDealBoardCommands";
 
@@ -328,14 +328,7 @@ const CardMenu = ({
               </DropdownMenuItem>
             ))}
         </DropdownMenuGroup>
-        {(canRecordCall || canRelease || canHandoff(deal)) && (
-          <DropdownMenuSeparator />
-        )}
-        {canHandoff(deal) && (
-          <DropdownMenuItem onClick={() => commands.handoffDeal(deal)}>
-            {translate("crm.board.handoff")}
-          </DropdownMenuItem>
-        )}
+        {(canRecordCall || canRelease) && <DropdownMenuSeparator />}
         {canRecordCall && (
           <DropdownMenuItem onClick={() => commands.callDeal(deal)}>
             {translate("crm.board.call_result")}

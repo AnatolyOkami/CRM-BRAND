@@ -8,7 +8,6 @@ import type { CrmDataProvider } from "../providers/types";
 import type { Deal } from "../types";
 import { describeCommandError, planMove } from "./boardUtils";
 import { CallResultDialog } from "./CallResultDialog";
-import { HandoffDialog } from "./HandoffDialog";
 import { LostReasonDialog } from "./LostReasonDialog";
 
 interface MoveOptions {
@@ -32,10 +31,8 @@ export const useDealBoardCommands = (): {
   assignDeal: (deal: Deal, salesId: Identifier) => void;
   /** Opens the form where the manager records the result of a call */
   callDeal: (deal: Deal) => void;
-  /** Opens the form that sends the deal to production */
-  handoffDeal: (deal: Deal) => void;
   busy: boolean;
-  /** The dialogs of the actions that ask something first: closing, handoff, call result */
+  /** The dialogs of the actions that ask something first: closing, call result */
   lostDialog: ReactNode;
 } => {
   const dataProvider = useDataProvider<CrmDataProvider>();
@@ -44,7 +41,6 @@ export const useDealBoardCommands = (): {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
-  const [pendingHandoff, setPendingHandoff] = useState<Deal | null>(null);
   const [pendingCall, setPendingCall] = useState<Deal | null>(null);
 
   const refresh = () =>
@@ -188,11 +184,6 @@ export const useDealBoardCommands = (): {
     );
   };
 
-  const handoffDeal = (deal: Deal) => {
-    if (busy) return;
-    setPendingHandoff(deal);
-  };
-
   const callDeal = (deal: Deal) => {
     if (busy) return;
     setPendingCall(deal);
@@ -203,10 +194,6 @@ export const useDealBoardCommands = (): {
       <CallResultDialog
         deal={pendingCall}
         onClose={() => setPendingCall(null)}
-      />
-      <HandoffDialog
-        deal={pendingHandoff}
-        onClose={() => setPendingHandoff(null)}
       />
       <LostReasonDialog
         open={pendingClose != null}
@@ -228,7 +215,6 @@ export const useDealBoardCommands = (): {
     releaseDeal,
     assignDeal,
     callDeal,
-    handoffDeal,
     busy,
     lostDialog,
   };

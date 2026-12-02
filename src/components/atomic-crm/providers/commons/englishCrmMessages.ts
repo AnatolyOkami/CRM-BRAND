@@ -639,7 +639,7 @@ export const englishCrmMessages = {
       stages: {
         accepted: "Accepted to production",
         "in-progress": "In progress",
-        ready: "Ready for pickup",
+        ready: "Done",
       },
       contract: "Contract",
       contract_signed_on: "Signed on %{date}",
@@ -662,6 +662,7 @@ export const englishCrmMessages = {
     notifications: {
       panel: "Orders ready for pickup",
       order_ready: "Order №%{number} for %{customer} is ready for pickup",
+      order_ready_shop: 'Order №%{number} for %{customer}: ready in "%{shop}"',
       open: "Open",
       confirm: "Confirm that I saw it",
       confirm_error: "Could not save the confirmation, try again",
@@ -695,7 +696,7 @@ export const englishCrmMessages = {
         amount: "Deal amount",
         paid: "Paid",
         balance: "Balance",
-        workshop: "Workshop: %{status}",
+        workshop: "Workshops: %{ready} of %{total} ready",
         workshop_due: "due %{date}",
         overdue: "Overdue",
         unassigned: "Not assigned",
@@ -821,8 +822,13 @@ export const englishCrmMessages = {
         in_production_locked: "A deal in production can only move on to won.",
         won_requires_ready_order:
           "A deal is won after its production order is ready.",
-        order_stage_required:
-          'A deal can be handed over to production from "Order", "Approval" or "Approved".',
+        order_stage_required: 'A deal can be sent to a workshop from "Order".',
+        file_required:
+          "This workshop needs the file with the sizes and the specification.",
+        payment_due_required:
+          'The deal is not paid in full: set the date and time of the task "Get the payment".',
+        invalid_shop: "Unknown workshop.",
+        material_not_found: "The file or the link is already removed.",
         invalid_stage: "Deals can no longer be moved to this stage.",
         result_required: "Describe how the call went.",
         recall_in_past: "The time of the call back has passed.",
@@ -839,6 +845,52 @@ export const englishCrmMessages = {
         payment_in_future: "The date cannot be in the future.",
         deal_closed: "The deal is closed.",
       },
+    },
+    shops: {
+      typography: "Typography",
+      wide_format: "Wide format printing",
+      signs: "Signs",
+    },
+    workshops: {
+      title: "Workshops",
+      not_yet: 'A deal can be sent to a workshop from the stage "Order".',
+      not_sent: "Not sent",
+      tasks_count: "Tasks: %{count}",
+      reorder_n: "re-order %{n}",
+      due: "due %{date}",
+      one_c: "1C: %{number}",
+      show_materials: "Show materials",
+      hide_materials: "Hide materials",
+      send: 'Send to "%{shop}"',
+      add_reorder: "Add a re-order",
+      shop: "Workshop",
+      open_deal: "Open the deal",
+    },
+    send_dialog: {
+      title: 'Send to "%{shop}"',
+      title_reorder: 'Re-order for "%{shop}"',
+      comment: "Comment for the workshop",
+      one_c_number: "Order number from 1C",
+      one_c_too_long: "At most 40 characters",
+      file_required: "Attach the file with the sizes and the specification",
+      file_hint_required:
+        "This workshop needs the file with the sizes and the specification. Links only add to the file.",
+      file_hint_optional:
+        "Files and links are optional. What is already in the deal can be repeated.",
+      payment_due: "When to get the payment",
+      payment_hint:
+        'The deal is not paid in full: set the date and time of the task "Get the payment".',
+      payment_hint_existing:
+        'The task "Get the payment" is already there, keep it or move its date.',
+      payment_due_required:
+        'Set the date and time of the task "Get the payment"',
+      submit: 'Send to "%{shop}"',
+      done: 'The task is sent to "%{shop}"',
+      error: "The task was not sent to the workshop",
+    },
+    deal_materials: {
+      title: "Files and links of the deal",
+      hint: "Files can be added at any stage: before the production, during it and after it. A workshop sees only the materials of its own task.",
     },
     lost_dialog: {
       title: "Refusal",
@@ -965,7 +1017,9 @@ export const englishCrmMessages = {
       released: "Returned to the queue",
       call: "Call result recorded",
       source: "Source changed",
-      handoff: "Sent to production",
+      handoff: "Sent to a workshop",
+      payment_due: "Payment reminder",
+      material: "Files and links",
       stage: "%{from} → %{to}",
       by: "by %{name}",
     },
