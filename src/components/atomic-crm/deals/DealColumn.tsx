@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { useConfigurationContext } from "../root/ConfigurationContext";
-import type { Deal, ProductionOrder, Task } from "../types";
+import type { Deal, DealFinanceRow, ProductionOrder, Task } from "../types";
 import { DealCard, type DealCardViewer } from "./DealCard";
 import type { useDealBoardCommands } from "./useDealBoardCommands";
 
@@ -100,9 +100,27 @@ export const DealColumn = ({
     },
     { enabled: dealIds.length > 0 },
   );
-  const orderByDeal = useMemo(
-    () => new Map((orders ?? []).map((order) => [order.deal_id, order])),
-    [orders],
+  const tasksByDeal = useMemo(() => {
+    const map = new Map<unknown, ProductionOrder[]>();
+    (orders ?? []).forEach((order) => {
+      map.set(order.deal_id, [...(map.get(order.deal_id) ?? []), order]);
+    });
+    return map;
+  }, [orders]);
+
+  // The money of the deals of this column: the payment badge of the cards
+  const { data: finance } = useGetList<DealFinanceRow>(
+    "deals_finance",
+    {
+      pagination: { page: 1, perPage: 500 },
+      sort: { field: "id", order: "ASC" },
+      filter: { "id@in": `(${dealIds.join(",")})` },
+    },
+    { enabled: dealIds.length > 0 && viewer.canSell },
+  );
+  const paidByDeal = useMemo(
+    () => new Map((finance ?? []).map((row) => [row.id, row.paid])),
+    [finance],
   );
 
   const allLoaded = total != null && deals.length >= total;
@@ -148,7 +166,8 @@ export const DealColumn = ({
                 deal={deal}
                 index={index}
                 nextTask={nextTaskByDeal.get(deal.id)}
-                order={orderByDeal.get(deal.id)}
+                tasks={tasksByDeal.get(deal.id) ?? []}
+                paid={paidByDeal.get(deal.id)}
                 commands={commands}
                 viewer={viewer}
               />

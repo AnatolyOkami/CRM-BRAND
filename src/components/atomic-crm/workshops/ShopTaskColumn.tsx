@@ -96,7 +96,8 @@ export const ShopTaskColumn = ({
                     onKeyDown={(event) => {
                       if (event.key === "Enter") onOpen(order);
                     }}
-                    className={`cursor-pointer rounded-xl border bg-card p-3 text-left shadow-sm transition-shadow ${
+                    data-direction={shop}
+                    className={`cursor-pointer rounded-xl border border-l-4 border-l-[var(--dir-accent)] bg-card p-3 text-left shadow-sm transition-shadow ${
                       dragSnapshot.isDragging ? "shadow-lg" : ""
                     }`}
                   >

@@ -846,6 +846,13 @@ export const englishCrmMessages = {
         deal_closed: "The deal is closed.",
       },
     },
+    payment_status: {
+      unknown: "Amount not set",
+      unpaid: "Not paid",
+      partial: "Partly paid",
+      paid: "Paid in full",
+      overpaid: "Overpaid",
+    },
     shops: {
       typography: "Typography",
       wide_format: "Wide format printing",

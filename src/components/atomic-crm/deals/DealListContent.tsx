@@ -136,9 +136,10 @@ export const UnifiedBoard = ({
               key={group.id}
               data-board-group={group.id}
               aria-label={translate(group.labelKey)}
-              className="flex shrink-0 flex-col gap-2 rounded-xl bg-muted/40 px-3 pb-2 pt-2"
+              data-direction={group.id}
+              className="flex shrink-0 flex-col gap-2 rounded-xl border border-[var(--dir-border)] bg-[var(--dir-bg)] px-3 pb-2 pt-2"
             >
-              <h2 className="text-center text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              <h2 className="text-center text-sm font-semibold uppercase tracking-wide text-[var(--dir-ink)]">
                 {translate(group.labelKey)}
               </h2>
               <div className="flex gap-3">

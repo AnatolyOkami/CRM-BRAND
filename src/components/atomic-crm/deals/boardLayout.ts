@@ -134,3 +134,22 @@ export const getVisibleGroups = (roles?: WorkingRole[]): BoardGroup[] => {
   if (hasInstallerRole(roles)) visible.add("installation");
   return BOARD_GROUPS.filter((group) => visible.has(group.id));
 };
+
+/** The direction (the tone) of a stage of the deal: sales, design, the end of the order, the refusal. */
+export const stageDirection = (stage: string): string => {
+  if (["opportunity", "processing", "order"].includes(stage)) return "sales";
+  if (
+    [
+      "design-task",
+      "design-in-progress",
+      "design-ready",
+      "approval",
+      "approved",
+    ].includes(stage)
+  ) {
+    return "design";
+  }
+  if (stage === "won") return "completion";
+  if (stage === "lost") return "lost";
+  return "sales";
+};

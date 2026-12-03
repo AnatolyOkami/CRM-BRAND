@@ -38,7 +38,7 @@ export const DealPayments = ({ dealId }: { dealId: Identifier }) => {
         <h3 className="text-sm font-semibold">
           {translate("crm.payments.title")}
         </h3>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="outline"

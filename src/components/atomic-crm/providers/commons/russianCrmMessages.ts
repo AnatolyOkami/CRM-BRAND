@@ -845,6 +845,13 @@ export const russianCrmMessages = {
         deal_closed: "Сделка закрыта.",
       },
     },
+    payment_status: {
+      unknown: "Сумма не указана",
+      unpaid: "Не оплачено",
+      partial: "Частично оплачено",
+      paid: "Оплачено полностью",
+      overpaid: "Переплата",
+    },
     shops: {
       typography: "Типография",
       wide_format: "Широкоформатная печать",

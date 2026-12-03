@@ -51,7 +51,7 @@ export const DealWorkshops = ({
           {translate("crm.workshops.not_yet")}
         </p>
       )}
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {SHOPS.map((shop) => (
           <ShopBlock
             key={shop.id}
@@ -86,9 +86,9 @@ const ShopBlock = ({
   return (
     <div
       data-direction={shop.groupId}
-      className="flex flex-col gap-2 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
+      className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-[var(--dir-ink)]">
           {translate(shop.labelKey)}
         </h4>
@@ -104,8 +104,8 @@ const ShopBlock = ({
           key={task.id}
           className="flex flex-col gap-1 rounded-md bg-background/80 p-2 text-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 break-words font-medium">
               {task.product_name}
               {task.sequence > 1 && (
                 <span className="ml-1 text-xs font-normal text-muted-foreground">
@@ -166,7 +166,7 @@ const ShopBlock = ({
         <Button
           size="sm"
           variant={tasks.length === 0 ? "default" : "outline"}
-          className="self-start"
+          className="h-auto max-w-full self-start whitespace-normal py-1.5 text-left"
           onClick={() => onSend(tasks.length > 0)}
         >
           {tasks.length === 0 ? (
