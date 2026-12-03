@@ -151,6 +151,7 @@ export type Deal = {
   install_contact_phone?: string | null;
   /** null means "to plan" */
   install_status?: InstallStatus | null;
+  install_urgent?: boolean;
   installer_id?: Identifier | null;
   install_planned_at?: string | null;
   // Leads that came through a partner link or the website
@@ -188,6 +189,10 @@ export type ProductionOrder = {
   assignee_id?: Identifier | null;
   /** How many notes were written on the task */
   notes_count?: number;
+  /** Mounted by the installer or picked up by the customer; the typography is picked up by default */
+  delivery?: OrderDelivery;
+  /** When the manager handed the pickup task over to the customer */
+  handed_over_at?: string | null;
   created_at: string;
   updated_at: string;
 } & Pick<RaRecord, "id">;
@@ -211,6 +216,8 @@ export type NoteFile = {
 
 export type InstallStatus = "to-plan" | "planned" | "done";
 
+export type OrderDelivery = "install" | "pickup";
+
 /** A person of the company with the working roles: the names of the dropdowns. */
 export type StaffMember = {
   id: Identifier;
@@ -231,11 +238,24 @@ export type InstallJob = {
   installer_id: Identifier | null;
   installer_name: string | null;
   planned_at: string | null;
+  /** An urgent job is red; who set it and when */
+  urgent: boolean;
+  urgent_at: string | null;
+  urgent_by: string | null;
+  /** The items to mount (the pickup tasks are not here) */
   orders: {
     id: Identifier;
     shop: ProductionShop;
     stage: ProductionStage;
     product_name: string;
+  }[];
+  /** The departures with a part of the kit, confirmed by the manager */
+  departures: {
+    id: Identifier;
+    order_ids: Identifier[];
+    reason: string;
+    confirmed_by: string | null;
+    created_at: string;
   }[];
   notes: {
     id: Identifier;
@@ -366,7 +386,12 @@ export type DealStageHistory = {
     | "payment_due"
     | "material"
     | "part"
-    | "install_info";
+    | "install_info"
+    | "install_status"
+    | "install_urgent"
+    | "delivery"
+    | "handover"
+    | "partial_departure";
   from_stage: string | null;
   to_stage: string | null;
   from_sales_id: Identifier | null;

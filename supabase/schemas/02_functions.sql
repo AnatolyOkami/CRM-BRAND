@@ -741,6 +741,9 @@ begin
      or new.install_status is distinct from old.install_status
      or new.installer_id is distinct from old.installer_id
      or new.install_planned_at is distinct from old.install_planned_at
+     or new.install_urgent is distinct from old.install_urgent
+     or new.install_urgent_at is distinct from old.install_urgent_at
+     or new.install_urgent_by is distinct from old.install_urgent_by
      or new.partner_id is distinct from old.partner_id
      or new.intake_key is distinct from old.intake_key
      or new.utm is distinct from old.utm
@@ -864,6 +867,23 @@ begin
        or exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.stage <> 'ready') then
       raise exception 'won_requires_ready_order' using errcode = 'PT422',
         hint = 'A deal becomes won after its production order is ready';
+    end if;
+    -- The order is paid in full
+    if v_deal.amount is null
+       or coalesce((select sum(case when dp.kind = 'refund' then - dp.amount else dp.amount end)
+                    from public.deal_payments dp where dp.deal_id = p_deal_id), 0) < v_deal.amount then
+      raise exception 'won_requires_full_payment' using errcode = 'PT422',
+        hint = 'The deal needs an amount and the full payment';
+    end if;
+    -- What is mounted is mounted, what is picked up is handed over
+    if exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.delivery = 'install')
+       and v_deal.install_status is distinct from 'done' then
+      raise exception 'won_requires_installation' using errcode = 'PT422',
+        hint = 'The installation is not finished';
+    end if;
+    if exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.delivery = 'pickup' and o.handed_over_at is null) then
+      raise exception 'won_requires_handover' using errcode = 'PT422',
+        hint = 'A pickup task is not handed over yet';
     end if;
   end if;
   if v_deal.stage = 'won' and p_to_stage <> 'won' then
@@ -1828,10 +1848,12 @@ begin
   from public.staff_roles r join public.sales s on s.id = r.sales_id
   where r.role = 'shop_' || replace(p_shop, '-', '_') and not s.disabled;
 
-  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by, assignee_id)
+  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by, assignee_id, delivery)
   values (p_deal_id, p_shop, v_seq, v_name, v_instructions, p_due_date,
           case when p_shop = 'typography' then v_one_c end, coalesce(v_customer, ''),
-          jsonb_array_length(v_files), jsonb_array_length(v_links), v_me, v_assignee)
+          jsonb_array_length(v_files), jsonb_array_length(v_links), v_me, v_assignee,
+          -- the typography is picked up, the wide format and the signs are mounted; the manager may change it
+          case when p_shop = 'typography' then 'pickup' else 'install' end)
   returning * into v_order;
 
   insert into public.production_order_materials (order_id, kind, file_path, file_name, file_size, mime_type)
@@ -1847,6 +1869,12 @@ begin
 
   -- The deal card stays where it is: it only gets the mark "sent to production"
   update public.deals set sent_to_production_at = coalesce(sent_to_production_at, now()), updated_at = now() where id = p_deal_id;
+  -- A new item to mount after the installation was finished: the job is open again, the rest stays in the same job
+  if v_order.delivery = 'install' and v_deal.install_status = 'done' then
+    update public.deals set install_status = 'to-plan', installer_id = null, install_planned_at = null where id = p_deal_id;
+    perform private.log_deal_event(p_deal_id, 'install_status', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+      'Монтаж: добавлено изделие, задача открыта снова');
+  end if;
   v_label := case p_shop when 'typography' then 'Типография' when 'wide-format' then 'Широкоформатная печать' else 'Вывески' end;
   perform private.log_deal_event(p_deal_id, 'handoff', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
     v_label || case when v_seq > 1 then ' (дозаказ)' else '' end || ': ' || v_name);
@@ -2301,7 +2329,7 @@ $$;
 
 -- The jobs of the installers: the deals that went to the workshops, with what is ready and what is agreed about
 -- the installation. The installer sees no money and no customer contacts beyond the contact of the site.
-CREATE OR REPLACE FUNCTION "public"."list_installation_jobs"() RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."list_installation_jobs"() RETURNS jsonb
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -2312,12 +2340,15 @@ begin
   if not (private.is_sales_staff() or private.is_installer()) then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
+  -- One job per deal and address: the items to mount (not the pickup ones) with their readiness, the notes meant
+  -- for the installer and the partial departures. No money.
   return coalesce((
-    select jsonb_agg(job order by sort_key, deal_id)
+    select jsonb_agg(job order by sort_key, urgent_key, deal_id)
     from (
       select
         d.id as deal_id,
         case coalesce(d.install_status, 'to-plan') when 'to-plan' then 1 when 'planned' then 2 else 3 end as sort_key,
+        case when d.install_urgent then 0 else 1 end as urgent_key,
         jsonb_build_object(
           'deal_id', d.id,
           'name', d.name,
@@ -2329,10 +2360,20 @@ begin
           'installer_id', d.installer_id,
           'installer_name', nullif(btrim(coalesce(i.first_name, '') || ' ' || coalesce(i.last_name, '')), ''),
           'planned_at', d.install_planned_at,
+          'urgent', d.install_urgent,
+          'urgent_at', d.install_urgent_at,
+          'urgent_by', nullif(btrim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''),
           'orders', (
             select coalesce(jsonb_agg(jsonb_build_object(
               'id', o.id, 'shop', o.shop, 'stage', o.stage, 'product_name', o.product_name) order by o.shop, o.sequence), '[]'::jsonb)
-            from public.production_orders o where o.deal_id = d.id
+            from public.production_orders o where o.deal_id = d.id and o.delivery = 'install'
+          ),
+          'departures', (
+            select coalesce(jsonb_agg(jsonb_build_object(
+              'id', x.id, 'order_ids', x.order_ids, 'reason', x.reason, 'created_at', x.created_at,
+              'confirmed_by', nullif(btrim(coalesce(cb.first_name, '') || ' ' || coalesce(cb.last_name, '')), '')) order by x.id), '[]'::jsonb)
+            from public.install_departures x left join public.sales cb on cb.id = x.confirmed_by
+            where x.deal_id = d.id
           ),
           'notes', (
             select coalesce(jsonb_agg(jsonb_build_object(
@@ -2347,9 +2388,10 @@ begin
         ) as job
       from public.deals d
         left join public.sales i on i.id = d.installer_id
+        left join public.sales u on u.id = d.install_urgent_by
       where d.archived_at is null
         and d.stage <> 'lost'
-        and exists (select 1 from public.production_orders o where o.deal_id = d.id)
+        and exists (select 1 from public.production_orders o where o.deal_id = d.id and o.delivery = 'install')
         and (d.install_status is distinct from 'done' or d.updated_at > now() - interval '14 days')
     ) jobs
   ), '[]'::jsonb);
@@ -2357,7 +2399,7 @@ end;
 $$;
 
 -- An installer takes a job (needs something ready), finishes it or gives it back; the sales people may do it all
-CREATE OR REPLACE FUNCTION "public"."set_install_status"("p_deal_id" bigint, "p_status" "text", "p_planned_at" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."set_install_status"("p_deal_id" bigint, "p_status" "text", "p_planned_at" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS jsonb
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -2381,7 +2423,8 @@ begin
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
-  if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id) then
+  -- Only the items to mount make a job: the pickup tasks never reach the installer
+  if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.delivery = 'install') then
     raise exception 'not_in_production' using errcode = 'PT422';
   end if;
   v_current := coalesce(v_deal.install_status, 'to-plan');
@@ -2393,7 +2436,8 @@ begin
     if v_current = 'planned' and v_deal.installer_id is distinct from v_me and not v_sales then
       raise exception 'already_taken' using errcode = 'PT409';
     end if;
-    if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.stage = 'ready') then
+    -- The date may be planned in advance, but the job is taken when the first item is ready
+    if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.delivery = 'install' and o.stage = 'ready') then
       raise exception 'nothing_ready_for_install' using errcode = 'PT422';
     end if;
     update public.deals
@@ -2409,6 +2453,10 @@ begin
     if v_deal.installer_id is distinct from v_me and not v_sales then
       raise exception 'not_your_job' using errcode = 'PT403';
     end if;
+    -- The full installation is done when every item of the kit is ready; a partial departure never finishes the job
+    if exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.delivery = 'install' and o.stage <> 'ready') then
+      raise exception 'install_items_not_ready' using errcode = 'PT422';
+    end if;
     update public.deals set install_status = 'done', updated_at = now() where id = p_deal_id;
   else
     -- back to "to plan": the installer who took it or the sales people
@@ -2421,7 +2469,239 @@ begin
   end if;
 
   perform private.log_deal_event(p_deal_id, 'install_status', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
-    case p_status when 'planned' then 'Монтаж: взят в работу' when 'done' then 'Монтаж: выполнен' else 'Монтаж: к планированию' end);
+    case p_status
+      when 'planned' then 'Монтаж: взят в работу' || coalesce(' на ' || to_char(p_planned_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'), '')
+      when 'done' then 'Монтаж: выполнен'
+      else 'Монтаж: к планированию' end);
   return jsonb_build_object('deal_id', p_deal_id, 'install_status', p_status, 'replayed', false);
+end;
+$$;
+
+-- The manager chooses how the customer gets a task: mounted by the installer or picked up
+CREATE OR REPLACE FUNCTION "public"."set_order_delivery"("p_order_id" bigint, "p_delivery" "text") RETURNS jsonb
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_order public.production_orders%rowtype;
+  v_deal public.deals%rowtype;
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not private.is_sales_staff() then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_delivery is null or p_delivery not in ('install', 'pickup') then
+    raise exception 'invalid_delivery' using errcode = 'PT422';
+  end if;
+  select * into v_order from public.production_orders where id = p_order_id for update;
+  if not found then
+    raise exception 'order_not_found' using errcode = 'PT404';
+  end if;
+  select * into v_deal from public.deals where id = v_order.deal_id for update;
+  if v_order.delivery = p_delivery then
+    return jsonb_build_object('order_id', p_order_id, 'delivery', p_delivery, 'replayed', true);
+  end if;
+  -- A task that was mounted cannot silently turn into a pickup in the middle of the installation
+  if v_order.delivery = 'install' and v_deal.install_status = 'done' then
+    raise exception 'install_already_done' using errcode = 'PT422';
+  end if;
+
+  update public.production_orders
+    set delivery = p_delivery,
+        handed_over_at = case when p_delivery = 'install' then null else handed_over_at end,
+        handed_over_by = case when p_delivery = 'install' then null else handed_over_by end,
+        updated_at = now()
+    where id = p_order_id;
+  -- A new item to mount reopens a finished job; leaving the installer without items resets the job
+  if p_delivery = 'install' and v_deal.install_status = 'done' then
+    update public.deals set install_status = 'to-plan', installer_id = null, install_planned_at = null where id = v_deal.id;
+  elsif p_delivery = 'pickup'
+        and not exists (select 1 from public.production_orders o where o.deal_id = v_deal.id and o.delivery = 'install') then
+    update public.deals set install_status = null, installer_id = null, install_planned_at = null where id = v_deal.id;
+  end if;
+  perform private.log_deal_event(v_deal.id, 'delivery', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    v_order.product_name || ': ' || case p_delivery when 'pickup' then 'самовывоз' else 'монтаж' end);
+  return jsonb_build_object('order_id', p_order_id, 'delivery', p_delivery, 'replayed', false);
+end;
+$$;
+
+-- The manager marks the real handing over of a pickup task (the task has to be ready), or takes the mark back
+CREATE OR REPLACE FUNCTION "public"."mark_order_handed_over"("p_order_id" bigint, "p_handed_over" boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_order public.production_orders%rowtype;
+  v_deal public.deals%rowtype;
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not private.is_sales_staff() then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  select * into v_order from public.production_orders where id = p_order_id for update;
+  if not found then
+    raise exception 'order_not_found' using errcode = 'PT404';
+  end if;
+  select * into v_deal from public.deals where id = v_order.deal_id for update;
+  if v_order.delivery <> 'pickup' then
+    raise exception 'not_a_pickup' using errcode = 'PT422';
+  end if;
+  if coalesce(p_handed_over, true) then
+    if v_order.stage <> 'ready' then
+      raise exception 'order_not_ready' using errcode = 'PT422';
+    end if;
+    if v_order.handed_over_at is not null then
+      return jsonb_build_object('order_id', p_order_id, 'handed_over', true, 'replayed', true);
+    end if;
+    update public.production_orders set handed_over_at = now(), handed_over_by = v_me, updated_at = now() where id = p_order_id;
+  else
+    if v_order.handed_over_at is null then
+      return jsonb_build_object('order_id', p_order_id, 'handed_over', false, 'replayed', true);
+    end if;
+    update public.production_orders set handed_over_at = null, handed_over_by = null, updated_at = now() where id = p_order_id;
+  end if;
+  perform private.log_deal_event(v_deal.id, 'handover', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    v_order.product_name || ': ' || case when coalesce(p_handed_over, true) then 'выдано клиенту' else 'выдача отменена' end);
+  return jsonb_build_object('order_id', p_order_id, 'handed_over', coalesce(p_handed_over, true), 'replayed', false);
+end;
+$$;
+
+-- Urgency of the installation: the manager or the installer sets or removes it, the history keeps who and when
+CREATE OR REPLACE FUNCTION "public"."set_install_urgent"("p_deal_id" bigint, "p_urgent" boolean) RETURNS jsonb
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not (private.is_sales_staff() or private.is_installer()) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_urgent is null then
+    raise exception 'invalid_urgent' using errcode = 'PT422';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.delivery = 'install') then
+    raise exception 'not_in_production' using errcode = 'PT422';
+  end if;
+  if v_deal.install_urgent = p_urgent then
+    return jsonb_build_object('deal_id', p_deal_id, 'urgent', p_urgent, 'replayed', true);
+  end if;
+  update public.deals
+    set install_urgent = p_urgent, install_urgent_at = now(), install_urgent_by = v_me, updated_at = now()
+    where id = p_deal_id;
+  perform private.log_deal_event(p_deal_id, 'install_urgent', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    case when p_urgent then 'Монтаж: срочно' else 'Монтаж: срочность снята' end);
+  return jsonb_build_object('deal_id', p_deal_id, 'urgent', p_urgent, 'replayed', false);
+end;
+$$;
+
+-- The exception "partial departure": the manager or the sales head confirms that the installer goes with the ready
+-- items only, with a reason; the rest stays in the job and the installation is not finished
+CREATE OR REPLACE FUNCTION "public"."confirm_partial_departure"("p_deal_id" bigint, "p_order_ids" bigint[], "p_reason" "text") RETURNS jsonb
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_ids bigint[] := coalesce(p_order_ids, '{}'::bigint[]);
+  v_id bigint;
+  v_departure bigint;
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not private.is_sales_staff() then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if v_reason is null then
+    raise exception 'reason_required' using errcode = 'PT422';
+  end if;
+  if length(v_reason) > 1000 then
+    raise exception 'text_too_long' using errcode = 'PT422';
+  end if;
+  if cardinality(v_ids) = 0 then
+    raise exception 'items_required' using errcode = 'PT422';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if v_deal.install_status is distinct from 'planned' then
+    raise exception 'install_not_planned' using errcode = 'PT422';
+  end if;
+  -- The listed items belong to the job and are ready; at least one item stays behind, otherwise it is a full departure
+  foreach v_id in array v_ids loop
+    if not exists (select 1 from public.production_orders o
+                   where o.id = v_id and o.deal_id = p_deal_id and o.delivery = 'install' and o.stage = 'ready') then
+      raise exception 'invalid_items' using errcode = 'PT422';
+    end if;
+  end loop;
+  if not exists (select 1 from public.production_orders o
+                 where o.deal_id = p_deal_id and o.delivery = 'install' and o.stage <> 'ready') then
+    raise exception 'no_remainder' using errcode = 'PT422';
+  end if;
+
+  insert into public.install_departures (deal_id, order_ids, reason, confirmed_by)
+  values (p_deal_id, v_ids, v_reason, v_me)
+  returning id into v_departure;
+  perform private.log_deal_event(p_deal_id, 'partial_departure', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    'Частичный выезд: ' || v_reason);
+  return jsonb_build_object('departure_id', v_departure, 'deal_id', p_deal_id);
+end;
+$$;
+
+-- The installer who took the job (or the sales people) changes the date and the time; the history keeps the old and the new one
+CREATE OR REPLACE FUNCTION "public"."set_install_date"("p_deal_id" bigint, "p_planned_at" timestamp with time zone) RETURNS jsonb
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_sales boolean := private.is_sales_staff();
+  v_fmt constant text := 'DD.MM.YYYY HH24:MI';
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not (v_sales or private.is_installer()) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if v_deal.install_status is distinct from 'planned' then
+    raise exception 'install_not_planned' using errcode = 'PT422';
+  end if;
+  if v_deal.installer_id is distinct from v_me and not v_sales then
+    raise exception 'not_your_job' using errcode = 'PT403';
+  end if;
+  if v_deal.install_planned_at is not distinct from p_planned_at then
+    return jsonb_build_object('deal_id', p_deal_id, 'planned_at', p_planned_at, 'replayed', true);
+  end if;
+  update public.deals set install_planned_at = p_planned_at, updated_at = now() where id = p_deal_id;
+  perform private.log_deal_event(p_deal_id, 'install_status', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    'Монтаж: дата изменена с '
+      || coalesce(to_char(v_deal.install_planned_at at time zone 'Europe/Moscow', v_fmt), 'не назначена')
+      || ' на '
+      || coalesce(to_char(p_planned_at at time zone 'Europe/Moscow', v_fmt), 'не назначена'));
+  return jsonb_build_object('deal_id', p_deal_id, 'planned_at', p_planned_at, 'replayed', false);
 end;
 $$;

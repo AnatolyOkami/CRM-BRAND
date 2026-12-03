@@ -236,14 +236,14 @@ describe("the installation board", () => {
 
   it("shows the installer what is ready and lets them take the job and finish it", async () => {
     const deal = await dealAt("install", "approved");
-    const sent = await send(users.m1.token, deal.deal_id);
+    const sent = await send(users.m1.token, deal.deal_id, "signs");
     const orderId = sent.body.order_id;
-    await rpc(users.shop.token, "add_order_note", {
+    await rpc(users.boss.token, "add_order_note", {
       p_order_id: orderId,
       p_body: "Для монтажника",
       p_for_installer: true,
     });
-    await rpc(users.shop.token, "add_order_note", {
+    await rpc(users.boss.token, "add_order_note", {
       p_order_id: orderId,
       p_body: "Только для цеха",
     });
@@ -264,7 +264,7 @@ describe("the installation board", () => {
     const order = (
       await rest(SECRET, "GET", `/rest/v1/production_orders?id=eq.${orderId}`)
     ).body[0];
-    await rpc(users.shop.token, "transition_production_order", {
+    await rpc(users.boss.token, "transition_production_order", {
       p_order_id: orderId,
       p_expected_version: order.version,
       p_to_stage: "ready",

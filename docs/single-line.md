@@ -78,3 +78,21 @@
   (`list_installation_jobs`, `set_install_status`). Migration: `20261204090000_role_feedback.sql`.
 - Test accounts: `deploy/create-test-users.sh` (re-run it after the update: the office head becomes an
   administrator and the obsolete `test-designer-send` account is switched off). Disable them with `--disable`.
+
+## Installation, pickup and the finish of a deal
+
+- Every workshop task is either mounted or picked up: wide format and signs are mounted, the typography is picked
+  up by default; the manager changes it in the workshop block of the deal (`set_order_delivery`). Pickup tasks never
+  reach the installer; the manager marks the real handover ("Выдано клиенту", `mark_order_handed_over`).
+- One installation job per deal: the items to mount with their readiness, the contact, the messages of the workshops.
+  Taking a job asks for the date (and the time when it is known); cancelling the form changes nothing. The installer
+  or the manager changes the date later (`set_install_date`); the history keeps the old and the new value.
+- The full installation ("Смонтировано") is allowed only when every item of the kit is ready. The exception
+  "Частичный выезд" is confirmed by the manager or the sales head with the ready items and a reason
+  (`confirm_partial_departure`); the remainder stays in the job and the job is not finished.
+- Urgency (`set_install_urgent`) is set by the manager or the installer: the card is red with "Срочно", the author
+  and the time are on the card and in the history. A new item to mount reopens a finished job.
+- The order is finished ("won") only by the sales people, and the server checks it on every change of the stage:
+  every workshop task ready, the deal paid in full (the amount has to be set), the installation done when something
+  is mounted, every pickup task handed over. The deal page shows what is left ("Завершение заказа").
+- Migration: `20261205090000_installation_pickup_finish.sql`.

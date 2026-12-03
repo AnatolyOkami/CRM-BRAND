@@ -3,6 +3,7 @@ import { useTranslate } from "ra-core";
 
 import type { InstallJob, InstallStatus } from "../types";
 import { InstallJobCard } from "./InstallJobCard";
+import type { InstallActions } from "./useInstallActions";
 import { installDroppableId } from "./installJobs";
 
 const TONE: Record<InstallStatus, string> = {
@@ -12,6 +13,9 @@ const TONE: Record<InstallStatus, string> = {
     "border-amber-300 border-l-amber-400 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30",
   done: "border-emerald-400 border-l-emerald-500 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30",
 };
+// An urgent job is red all over
+const URGENT_TONE =
+  "border-red-500 border-l-red-600 bg-red-100 dark:border-red-700 dark:bg-red-950/40";
 
 /** One column of the installation: the jobs of a status; the cards can be dragged to the next column. */
 export const InstallColumn = ({
@@ -19,16 +23,16 @@ export const InstallColumn = ({
   label,
   jobs,
   canAct,
-  busy,
-  onMove,
+  canManage,
+  actions,
   className = "w-72 shrink-0",
 }: {
   status: InstallStatus;
   label: string;
   jobs: InstallJob[];
   canAct: boolean;
-  busy: boolean;
-  onMove: (job: InstallJob, status: InstallStatus) => void;
+  canManage: boolean;
+  actions: InstallActions;
   className?: string;
 }) => {
   const translate = useTranslate();
@@ -62,22 +66,22 @@ export const InstallColumn = ({
                 key={job.deal_id}
                 draggableId={`install-${job.deal_id}`}
                 index={index}
-                isDragDisabled={!canAct || busy}
+                isDragDisabled={!canAct || actions.busy}
               >
                 {(dragProvided, dragSnapshot) => (
                   <div
                     ref={dragProvided.innerRef}
                     {...dragProvided.draggableProps}
                     {...dragProvided.dragHandleProps}
-                    className={`rounded-xl border border-l-4 p-3 shadow-sm transition-shadow ${TONE[status]} ${
+                    className={`rounded-xl border border-l-4 p-3 shadow-sm transition-shadow ${job.urgent && status !== "done" ? URGENT_TONE : TONE[status]} ${
                       dragSnapshot.isDragging ? "shadow-lg" : ""
                     }`}
                   >
                     <InstallJobCard
                       job={job}
-                      busy={busy}
+                      actions={actions}
                       canAct={canAct}
-                      onMove={(next) => onMove(job, next)}
+                      canManage={canManage}
                     />
                   </div>
                 )}

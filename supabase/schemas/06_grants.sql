@@ -369,3 +369,18 @@ revoke all on function public.list_installation_jobs() from public, anon;
 grant execute on function public.list_installation_jobs() to authenticated, service_role;
 revoke all on function public.set_install_status(bigint, text, timestamp with time zone) from public, anon;
 grant execute on function public.set_install_status(bigint, text, timestamp with time zone) to authenticated, service_role;
+
+revoke all on function public.set_order_delivery(bigint, text) from public, anon;
+grant execute on function public.set_order_delivery(bigint, text) to authenticated, service_role;
+revoke all on function public.mark_order_handed_over(bigint, boolean) from public, anon;
+grant execute on function public.mark_order_handed_over(bigint, boolean) to authenticated, service_role;
+revoke all on function public.set_install_urgent(bigint, boolean) from public, anon;
+grant execute on function public.set_install_urgent(bigint, boolean) to authenticated, service_role;
+revoke all on function public.confirm_partial_departure(bigint, bigint[], text) from public, anon;
+grant execute on function public.confirm_partial_departure(bigint, bigint[], text) to authenticated, service_role;
+revoke all on function public.set_install_date(bigint, timestamp with time zone) from public, anon;
+grant execute on function public.set_install_date(bigint, timestamp with time zone) to authenticated, service_role;
+revoke all on table public.install_departures from anon, authenticated;
+grant select on table public.install_departures to authenticated;
+grant all on table public.install_departures to service_role;
+grant all on sequence public.install_departures_id_seq to service_role;

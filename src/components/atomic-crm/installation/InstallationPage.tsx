@@ -1,7 +1,10 @@
 import { DragDropContext, type OnDragEndResponder } from "@hello-pangea/dnd";
 import { useGetIdentity, useTranslate } from "ra-core";
 
-import { canSeeInstallation } from "../providers/commons/canAccess";
+import {
+  canSeeInstallation,
+  hasSalesRole,
+} from "../providers/commons/canAccess";
 import type { InstallJob } from "../types";
 import { InstallColumn } from "./InstallColumn";
 import {
@@ -9,7 +12,8 @@ import {
   jobsOf,
   parseInstallDroppableId,
 } from "./installJobs";
-import { useInstallationJobs, useInstallCommands } from "./useInstallation";
+import { useInstallActions } from "./useInstallActions";
+import { useInstallationJobs } from "./useInstallation";
 
 const LABELS = {
   "to-plan": "crm.board.columns.install_to_plan",
@@ -26,8 +30,9 @@ export const InstallationPage = () => {
   const translate = useTranslate();
   const { identity } = useGetIdentity();
   const { data: jobs = [], isPending, error } = useInstallationJobs();
-  const { setStatus, busy } = useInstallCommands();
+  const actions = useInstallActions();
   const canAct = canSeeInstallation(identity?.roles);
+  const canManage = hasSalesRole(identity?.roles);
 
   const onDragEnd: OnDragEndResponder = ({ destination, draggableId }) => {
     const to = destination
@@ -36,7 +41,7 @@ export const InstallationPage = () => {
     const dealId = draggableId.replace("install-", "");
     const job = jobs.find((candidate) => String(candidate.deal_id) === dealId);
     if (!to || !job || job.install_status === to) return;
-    void setStatus(job.deal_id, to);
+    actions.requestMove(job, to);
   };
 
   return (
@@ -66,13 +71,14 @@ export const InstallationPage = () => {
               label={translate(LABELS[status])}
               jobs={jobsOf(jobs as InstallJob[], status)}
               canAct={canAct}
-              busy={busy}
-              onMove={(job, next) => void setStatus(job.deal_id, next)}
+              canManage={canManage}
+              actions={actions}
               className="min-w-0"
             />
           ))}
         </div>
       </DragDropContext>
+      {actions.dialogs}
     </div>
   );
 };

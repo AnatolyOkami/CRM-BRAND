@@ -105,6 +105,16 @@ const HistoryEntry = ({ entry }: { entry: DealStageHistory }) => {
     case "material":
       text = translate("crm.deal_history.material");
       break;
+    // The details of these events are in the reason, shown below the line
+    case "part":
+    case "install_info":
+    case "install_status":
+    case "install_urgent":
+    case "delivery":
+    case "handover":
+    case "partial_departure":
+      text = translate(`crm.deal_history.${entry.event}`);
+      break;
     default:
       text = translate("crm.deal_history.stage", {
         from: stageLabel(entry.from_stage),

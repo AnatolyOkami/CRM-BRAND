@@ -1,7 +1,11 @@
 import { Factory, MessageSquare, Plus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  useDataProvider,
+  useGetIdentity,
   useGetList,
   useLocaleState,
+  useNotify,
   useTranslate,
   type Identifier,
 } from "ra-core";
@@ -9,6 +13,10 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import { describeCommandError } from "../deals/boardUtils";
+import { hasSalesRole } from "../providers/commons/canAccess";
+import { DealCommandError } from "../providers/commons/dealCommands";
+import type { CrmDataProvider } from "../providers/types";
 import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
 import { OrderDialog } from "../production/OrderDialog";
 import { OrderMaterials } from "../production/OrderMaterials";
@@ -151,6 +159,7 @@ const ShopBlock = ({
               : translate("crm.handoff.links_none")}
           </p>
           <TaskPeople task={task} onOpen={() => onOpen(task)} />
+          <TaskDelivery task={task} />
           {task.instructions && (
             <p className="whitespace-pre-line text-xs">{task.instructions}</p>
           )}
@@ -213,6 +222,100 @@ const TaskPeople = ({
         <MessageSquare className="h-3 w-3" />
         {translate("crm.order_notes.open", { count: task.notes_count ?? 0 })}
       </Button>
+    </div>
+  );
+};
+
+/**
+ * How the customer gets the task: mounted by the installer or picked up. The manager chooses; for a ready pickup
+ * task the manager also marks the real handing over.
+ */
+const TaskDelivery = ({ task }: { task: ProductionOrder }) => {
+  const translate = useTranslate();
+  const [locale = "ru"] = useLocaleState();
+  const timeZone = useCompanyTimeZone();
+  const dataProvider = useDataProvider<CrmDataProvider>();
+  const notify = useNotify();
+  const queryClient = useQueryClient();
+  const { identity } = useGetIdentity();
+  const canManage = hasSalesRole(identity?.roles);
+  const delivery = task.delivery ?? "install";
+
+  const run = async (action: () => Promise<unknown>, successKey: string) => {
+    try {
+      await action();
+      notify(successKey, { type: "success" });
+    } catch (error: unknown) {
+      const code = error instanceof DealCommandError ? error.code : "unknown";
+      const view = describeCommandError(code);
+      notify(view.messageKey, { type: "error", messageArgs: { code } });
+    }
+    await Promise.all(
+      [
+        "production_orders",
+        "deals",
+        "installation_jobs",
+        "deal_stage_history",
+      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+    );
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">
+        {translate("crm.delivery.label")}:
+      </span>
+      {canManage ? (
+        <select
+          aria-label={translate("crm.delivery.label")}
+          value={delivery}
+          onChange={(event) =>
+            void run(
+              () =>
+                dataProvider.setOrderDelivery(
+                  task.id,
+                  event.target.value === "pickup" ? "pickup" : "install",
+                ),
+              "crm.delivery.saved",
+            )
+          }
+          className="h-8 rounded-md border bg-background px-2 text-xs"
+        >
+          <option value="install">{translate("crm.delivery.install")}</option>
+          <option value="pickup">{translate("crm.delivery.pickup")}</option>
+        </select>
+      ) : (
+        <span>{translate(`crm.delivery.${delivery}`)}</span>
+      )}
+      {delivery === "pickup" && task.handed_over_at && (
+        <span className="font-medium text-emerald-700 dark:text-emerald-300">
+          {translate("crm.delivery.handed_over", {
+            time: formatCompanyDateTime(task.handed_over_at, locale, timeZone),
+          })}
+        </span>
+      )}
+      {canManage && delivery === "pickup" && task.stage === "ready" && (
+        <Button
+          type="button"
+          size="sm"
+          variant={task.handed_over_at ? "outline" : "default"}
+          onClick={() =>
+            void run(
+              () =>
+                dataProvider.markOrderHandedOver(task.id, !task.handed_over_at),
+              task.handed_over_at
+                ? "crm.delivery.handover_removed"
+                : "crm.delivery.handover_saved",
+            )
+          }
+        >
+          {translate(
+            task.handed_over_at
+              ? "crm.delivery.take_back"
+              : "crm.delivery.hand_over",
+          )}
+        </Button>
+      )}
     </div>
   );
 };

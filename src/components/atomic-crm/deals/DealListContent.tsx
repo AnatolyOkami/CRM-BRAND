@@ -16,10 +16,8 @@ import {
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { InstallColumn } from "../installation/InstallColumn";
 import { jobsOf, parseInstallDroppableId } from "../installation/installJobs";
-import {
-  useInstallationJobs,
-  useInstallCommands,
-} from "../installation/useInstallation";
+import { useInstallActions } from "../installation/useInstallActions";
+import { useInstallationJobs } from "../installation/useInstallation";
 import { OrderDialog } from "../production/OrderDialog";
 import { useOrderCommands } from "../production/useOrderCommands";
 import type { Deal, ProductionOrder } from "../types";
@@ -50,7 +48,7 @@ export const UnifiedBoard = ({
   // The installation columns show the jobs of the installers, with the same buttons and the same drag
   const showInstall = canSeeInstallation(identity?.roles);
   const { data: installJobs = [] } = useInstallationJobs(showInstall);
-  const installCommands = useInstallCommands();
+  const installActions = useInstallActions();
 
   // Old deals that signed a contract in the first pipeline: their column exists while they wait
   const { total: legacyTotal } = useGetList<Deal>("deals", {
@@ -112,7 +110,7 @@ export const UnifiedBoard = ({
         (candidate) => `install-${candidate.deal_id}` === draggableId,
       );
       if (job && toInstall && toInstall !== fromInstall) {
-        void installCommands.setStatus(job.deal_id, toInstall);
+        installActions.requestMove(job, toInstall);
       }
       return;
     }
@@ -204,10 +202,8 @@ export const UnifiedBoard = ({
                         parseInstallDroppableId(column.id)!,
                       )}
                       canAct={showInstall}
-                      busy={installCommands.busy}
-                      onMove={(job, next) =>
-                        void installCommands.setStatus(job.deal_id, next)
-                      }
+                      canManage={viewer.canSell}
+                      actions={installActions}
                     />
                   ) : (
                     <CardColumn
@@ -222,6 +218,7 @@ export const UnifiedBoard = ({
         </BoardScroller>
       </DragDropContext>
       {commands.lostDialog}
+      {installActions.dialogs}
       <OrderDialog
         order={openedOrder}
         canOpenDeal={viewer.canSell}

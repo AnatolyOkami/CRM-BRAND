@@ -39,6 +39,7 @@ import { useGetSalesName } from "../sales/useGetSalesName";
 import type { Deal } from "../types";
 import { getReplyStatus } from "./boardUtils";
 import { ContactList } from "./ContactList";
+import { DealFinish } from "./DealFinish";
 import { DealHistory } from "./DealHistory";
 import { DealIntake } from "./DealIntake";
 import { DealPayments } from "./DealPayments";
@@ -278,6 +279,12 @@ const DealShowContent = () => {
                 deal={record}
                 canSend={canDispatch(identity?.roles)}
               />
+            </div>
+          )}
+
+          {canSell && (
+            <div className="m-4 rounded-lg border bg-card p-3">
+              <DealFinish deal={record} />
             </div>
           )}
 

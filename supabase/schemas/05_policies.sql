@@ -186,3 +186,9 @@ create policy "Order notes follow the workshop" on public.production_order_notes
     (select private.is_sales_staff())
     or exists (select 1 from public.production_orders o where o.id = production_order_notes.order_id and (select private.has_shop_role(o.shop)))
 );
+
+-- Partial departures are read by the sales people and the installers; they are written by the command only
+alter table public.install_departures enable row level security;
+create policy "Departures are visible to sales and installers" on public.install_departures for select to authenticated using (
+  (select private.is_sales_staff()) or (select private.is_installer())
+);
