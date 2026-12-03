@@ -1,4 +1,4 @@
-import { Factory, Plus } from "lucide-react";
+import { Factory, MessageSquare, Plus } from "lucide-react";
 import {
   useGetList,
   useLocaleState,
@@ -10,7 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
+import { OrderDialog } from "../production/OrderDialog";
 import { OrderMaterials } from "../production/OrderMaterials";
+import { useGetSalesName } from "../sales/useGetSalesName";
 import type { Deal, ProductionOrder } from "../types";
 import { SendToShopDialog, type SendTarget } from "./SendToShopDialog";
 import { SHOPS, canSendToWorkshop, type ShopInfo } from "./shops";
@@ -29,6 +31,7 @@ export const DealWorkshops = ({
 }) => {
   const translate = useTranslate();
   const [target, setTarget] = useState<SendTarget | null>(null);
+  const [opened, setOpened] = useState<ProductionOrder | null>(null);
   const { data } = useGetList<ProductionOrder>("production_orders", {
     filter: { deal_id: deal.id },
     pagination: { page: 1, perPage: 100 },
@@ -59,10 +62,12 @@ export const DealWorkshops = ({
             tasks={tasks.filter((task) => task.shop === shop.id)}
             canSend={canSend && sendable}
             onSend={(reorder) => setTarget({ deal, shop: shop.id, reorder })}
+            onOpen={setOpened}
           />
         ))}
       </div>
       <SendToShopDialog target={target} onClose={() => setTarget(null)} />
+      <OrderDialog order={opened} onClose={() => setOpened(null)} />
     </section>
   );
 };
@@ -72,11 +77,13 @@ const ShopBlock = ({
   tasks,
   canSend,
   onSend,
+  onOpen,
 }: {
   shop: ShopInfo;
   tasks: ProductionOrder[];
   canSend: boolean;
   onSend: (reorder: boolean) => void;
+  onOpen: (task: ProductionOrder) => void;
 }) => {
   const translate = useTranslate();
   const [locale = "ru"] = useLocaleState();
@@ -143,6 +150,7 @@ const ShopBlock = ({
                 })
               : translate("crm.handoff.links_none")}
           </p>
+          <TaskPeople task={task} onOpen={() => onOpen(task)} />
           {task.instructions && (
             <p className="whitespace-pre-line text-xs">{task.instructions}</p>
           )}
@@ -179,6 +187,32 @@ const ShopBlock = ({
           )}
         </Button>
       )}
+    </div>
+  );
+};
+
+/** Who does the task and the notes of the workshop on it; the button opens the task with its notes. */
+const TaskPeople = ({
+  task,
+  onOpen,
+}: {
+  task: ProductionOrder;
+  onOpen: () => void;
+}) => {
+  const translate = useTranslate();
+  const assignee = useGetSalesName(task.assignee_id ?? undefined, {
+    enabled: task.assignee_id != null,
+  });
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <span className="text-muted-foreground">
+        {translate("crm.order_notes.assignee")}:{" "}
+        {assignee || translate("crm.order_notes.nobody")}
+      </span>
+      <Button type="button" size="sm" variant="outline" onClick={onOpen}>
+        <MessageSquare className="h-3 w-3" />
+        {translate("crm.order_notes.open", { count: task.notes_count ?? 0 })}
+      </Button>
     </div>
   );
 };

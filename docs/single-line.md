@@ -60,3 +60,21 @@
   `20261203120000_workshop_relax.sql`.
 - Test accounts, one per role: `sudo deploy/create-test-users.sh` on the server (asks for a password base, not stored);
   `sudo deploy/create-test-users.sh --disable` switches them off and bans their sign-in.
+
+## Role feedback round (designers, responsible, workshop notes, installation)
+
+- Every designer may send a deal to a workshop (the separate "designer with sending right" role is gone).
+  A designer can also move a deal between the `order` stage and the design stages, on the board and with the
+  "Move to stage" select inside the deal.
+- Responsible for a deal: a drop-down of all managers, designers and office heads (`set_deal_responsible`).
+- A task sent to a workshop gets that workshop's employee as the assignee (when exactly one holds the role);
+  otherwise the first employee who moves the task becomes the assignee. The assignee can be changed in the task.
+- Workshop cards: red while in work, green when ready. Each task has notes (text, files, a message for the
+  installer) in all three workshops (`production_order_notes`, `add_order_note`).
+- Users and Settings exist only for the owner and the office head; on a phone the other roles keep a profile
+  button for the password and the sign-out.
+- Installer cabinet at `/installation` (the phone landing for the role): jobs with workshop readiness, one button
+  to take a job, "Installed", back to planning; drag and drop on a computer. No money is shown to the installer
+  (`list_installation_jobs`, `set_install_status`). Migration: `20261204090000_role_feedback.sql`.
+- Test accounts: `deploy/create-test-users.sh` (re-run it after the update: the office head becomes an
+  administrator and the obsolete `test-designer-send` account is switched off). Disable them with `--disable`.

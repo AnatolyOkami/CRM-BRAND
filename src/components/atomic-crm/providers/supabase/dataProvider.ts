@@ -25,6 +25,9 @@ import type {
   SearchResourceName,
   SearchResult,
   SignUpData,
+  InstallJob,
+  InstallStatus,
+  StaffMember,
 } from "../../types";
 import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
 import { ATTACHMENTS_BUCKET } from "../commons/attachments";
@@ -32,6 +35,7 @@ import {
   DealCommandError,
   newRequestKey,
   type AddDealMaterialParams,
+  type AddOrderNoteParams,
   type AssignDealParams,
   type CallResultParams,
   type FinanceSummaryArgs,
@@ -43,6 +47,7 @@ import {
   type SaveLeadSourceParams,
   type SavedLeadPartner,
   type SendToWorkshopParams,
+  type SetResponsibleParams,
   type SetDealSourceParams,
   type TransitionDealParams,
   type TransitionOrderParams,
@@ -424,6 +429,55 @@ const getDataProviderWithCustomMethods = () => {
         p_when: when ?? null,
         p_contact_name: contactName ?? null,
         p_contact_phone: contactPhone ?? null,
+      });
+    },
+    async listStaffDirectory(): Promise<StaffMember[]> {
+      return callCommand<StaffMember[]>("list_staff_directory", {});
+    },
+    async setDealResponsible({
+      dealId,
+      expectedVersion,
+      salesId,
+      requestKey = newRequestKey(),
+    }: SetResponsibleParams) {
+      return callDealCommand("set_deal_responsible", {
+        p_deal_id: dealId,
+        p_expected_version: expectedVersion,
+        p_sales_id: salesId,
+        p_request_key: requestKey,
+      });
+    },
+    async setOrderAssignee(orderId: Identifier, salesId: Identifier | null) {
+      return callCommand("set_order_assignee", {
+        p_order_id: orderId,
+        p_sales_id: salesId,
+      });
+    },
+    async addOrderNote({
+      orderId,
+      body,
+      forInstaller,
+      files,
+    }: AddOrderNoteParams) {
+      return callCommand("add_order_note", {
+        p_order_id: orderId,
+        p_body: body ?? null,
+        p_for_installer: forInstaller ?? false,
+        p_files: files ?? [],
+      });
+    },
+    async listInstallationJobs(): Promise<InstallJob[]> {
+      return callCommand<InstallJob[]>("list_installation_jobs", {});
+    },
+    async setInstallStatus(
+      dealId: Identifier,
+      status: InstallStatus,
+      plannedAt?: string | null,
+    ) {
+      return callCommand("set_install_status", {
+        p_deal_id: dealId,
+        p_status: status,
+        p_planned_at: plannedAt ?? null,
       });
     },
     async removeDealMaterial(id: Identifier) {

@@ -139,3 +139,12 @@ export const mergeMaterials = (
     ),
   };
 };
+
+/**
+ * The colors of a task card on the board: a task waiting for the workshop is red (the attention is
+ * needed), a finished one has a green frame. The colors are pale on purpose.
+ */
+export const taskTone = (stage: ProductionStage): string =>
+  stage === "ready"
+    ? "border-emerald-400 border-l-emerald-500 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30"
+    : "border-rose-300 border-l-rose-400 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/30";

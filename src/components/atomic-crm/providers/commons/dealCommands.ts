@@ -1,6 +1,7 @@
 import type { Identifier } from "ra-core";
 
 import type {
+  NoteFile,
   OrderLink,
   ProductionShop,
   ProductionStage,
@@ -163,4 +164,18 @@ export type InstallInfoParams = {
   when?: string;
   contactName?: string;
   contactPhone?: string;
+};
+
+export type SetResponsibleParams = {
+  dealId: Identifier;
+  expectedVersion: number;
+  salesId: Identifier;
+  requestKey?: string;
+};
+
+export type AddOrderNoteParams = {
+  orderId: Identifier;
+  body?: string;
+  forInstaller?: boolean;
+  files?: NoteFile[];
 };

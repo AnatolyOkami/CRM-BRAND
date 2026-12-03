@@ -5,6 +5,7 @@ import {
   canSendToWorkshop,
   getShop,
   mergeMaterials,
+  taskTone,
   validateSendForm,
 } from "./shops";
 
@@ -95,5 +96,13 @@ describe("mergeMaterials", () => {
 
   it("is empty when nothing was chosen or added", () => {
     expect(mergeMaterials([], [], [])).toEqual({ files: [], links: [] });
+  });
+});
+
+describe("taskTone", () => {
+  it("paints a waiting task red and a finished one green", () => {
+    expect(taskTone("in-progress")).toContain("rose");
+    expect(taskTone("ready")).toContain("emerald");
+    expect(taskTone("ready")).not.toContain("rose");
   });
 });

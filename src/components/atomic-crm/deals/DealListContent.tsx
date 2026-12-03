@@ -8,11 +8,18 @@ import {
 import { useCallback, useRef, useState } from "react";
 
 import {
+  canSeeInstallation,
   hasDesignerRole,
   hasSalesRole,
   isSalesHead,
 } from "../providers/commons/canAccess";
 import { useConfigurationContext } from "../root/ConfigurationContext";
+import { InstallColumn } from "../installation/InstallColumn";
+import { jobsOf, parseInstallDroppableId } from "../installation/installJobs";
+import {
+  useInstallationJobs,
+  useInstallCommands,
+} from "../installation/useInstallation";
 import { OrderDialog } from "../production/OrderDialog";
 import { useOrderCommands } from "../production/useOrderCommands";
 import type { Deal, ProductionOrder } from "../types";
@@ -40,6 +47,10 @@ export const UnifiedBoard = ({
   const orderCommands = useOrderCommands();
   const [openedOrder, setOpenedOrder] = useState<ProductionOrder | null>(null);
   const commands = useDealBoardCommands();
+  // The installation columns show the jobs of the installers, with the same buttons and the same drag
+  const showInstall = canSeeInstallation(identity?.roles);
+  const { data: installJobs = [] } = useInstallationJobs(showInstall);
+  const installCommands = useInstallCommands();
 
   // Old deals that signed a contract in the first pipeline: their column exists while they wait
   const { total: legacyTotal } = useGetList<Deal>("deals", {
@@ -92,6 +103,20 @@ export const UnifiedBoard = ({
   const onDragEnd: OnDragEndResponder = (result) => {
     const { destination, source, draggableId } = result;
     if (!destination) return;
+
+    // A job of the installation moves between the columns of the installation
+    const fromInstall = parseInstallDroppableId(source.droppableId);
+    if (fromInstall) {
+      const toInstall = parseInstallDroppableId(destination.droppableId);
+      const job = installJobs.find(
+        (candidate) => `install-${candidate.deal_id}` === draggableId,
+      );
+      if (job && toInstall && toInstall !== fromInstall) {
+        void installCommands.setStatus(job.deal_id, toInstall);
+      }
+      return;
+    }
+    if (parseInstallDroppableId(destination.droppableId)) return;
 
     // A task of a workshop moves inside the pair of columns of its own workshop
     const fromShop = parseShopDroppableId(source.droppableId);
@@ -168,6 +193,21 @@ export const UnifiedBoard = ({
                       canMove={canMoveShopTask(identity?.roles, column.shop)}
                       onData={onOrderData}
                       onOpen={setOpenedOrder}
+                    />
+                  ) : parseInstallDroppableId(column.id) ? (
+                    <InstallColumn
+                      key={column.id}
+                      status={parseInstallDroppableId(column.id)!}
+                      label={translate(column.labelKey)}
+                      jobs={jobsOf(
+                        installJobs,
+                        parseInstallDroppableId(column.id)!,
+                      )}
+                      canAct={showInstall}
+                      busy={installCommands.busy}
+                      onMove={(job, next) =>
+                        void installCommands.setStatus(job.deal_id, next)
+                      }
                     />
                   ) : (
                     <CardColumn

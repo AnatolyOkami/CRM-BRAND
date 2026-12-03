@@ -3,6 +3,7 @@ import { Navigate } from "react-router";
 
 import {
   hasDesignerRole,
+  hasInstallerRole,
   hasProductionRole,
   hasSalesRole,
 } from "../providers/commons/canAccess";
@@ -21,6 +22,9 @@ export const Landing = () => {
   }
   if (hasProductionRole(identity?.roles)) {
     return <Navigate to="/production" replace />;
+  }
+  if (hasInstallerRole(identity?.roles)) {
+    return <Navigate to="/installation" replace />;
   }
   return (
     <p className="mt-8 text-center text-muted-foreground">

@@ -7,6 +7,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
+  Factory,
+  HardHat,
   Home,
   KanbanSquare,
   ListTodo,
@@ -16,16 +18,24 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { useTranslate } from "ra-core";
+import { useGetIdentity, useTranslate } from "ra-core";
 import { Link, matchPath, useLocation, useMatch } from "react-router";
 import { ContactCreateSheet } from "../contacts/ContactCreateSheet";
 import { useState } from "react";
 import { NoteCreateSheet } from "../notes/NoteCreateSheet";
 import { TaskCreateSheet } from "../tasks/TaskCreateSheet";
+import {
+  hasDesignerRole,
+  hasInstallerRole,
+  hasProductionRole,
+  hasSalesRole,
+} from "../providers/commons/canAccess";
 
 export const MobileNavigation = () => {
   const location = useLocation();
   const translate = useTranslate();
+  const { identity } = useGetIdentity();
+  const roles = identity?.roles;
 
   let currentPath: string | boolean = "/";
   if (matchPath("/", location.pathname)) {
@@ -38,6 +48,10 @@ export const MobileNavigation = () => {
     currentPath = "/tasks";
   } else if (matchPath("/deals/*", location.pathname)) {
     currentPath = "/deals";
+  } else if (matchPath("/production/*", location.pathname)) {
+    currentPath = "/production";
+  } else if (matchPath("/installation/*", location.pathname)) {
+    currentPath = "/installation";
   } else {
     currentPath = false;
   }
@@ -62,36 +76,66 @@ export const MobileNavigation = () => {
       }}
     >
       <div className="flex justify-center">
-        <>
-          <NavigationButton
-            href="/"
-            Icon={Home}
-            label={translate("ra.page.dashboard")}
-            isActive={currentPath === "/"}
-          />
-          <NavigationButton
-            href="/contacts"
-            Icon={Users}
-            label={translate("resources.contacts.name", {
-              smart_count: 2,
-            })}
-            isActive={currentPath === "/contacts"}
-          />
-          <CreateButton />
-          <NavigationButton
-            href="/tasks"
-            Icon={ListTodo}
-            label={translate("resources.tasks.name", { smart_count: 2 })}
-            isActive={currentPath === "/tasks"}
-          />
-          <NavigationButton
-            href="/deals"
-            Icon={KanbanSquare}
-            label={translate("crm.menu.sales")}
-            isActive={currentPath === "/deals"}
-          />
-          <SettingsButton />
-        </>
+        {identity != null && !hasSalesRole(roles) ? (
+          <>
+            {hasDesignerRole(roles) && (
+              <NavigationButton
+                href="/deals"
+                Icon={KanbanSquare}
+                label={translate("crm.menu.sales")}
+                isActive={currentPath === "/deals"}
+              />
+            )}
+            {hasProductionRole(roles) && (
+              <NavigationButton
+                href="/production"
+                Icon={Factory}
+                label={translate("crm.menu.production")}
+                isActive={currentPath === "/production"}
+              />
+            )}
+            {hasInstallerRole(roles) && (
+              <NavigationButton
+                href="/installation"
+                Icon={HardHat}
+                label={translate("crm.menu.installation")}
+                isActive={currentPath === "/installation"}
+              />
+            )}
+            <SettingsButton isProfile />
+          </>
+        ) : (
+          <>
+            <NavigationButton
+              href="/"
+              Icon={Home}
+              label={translate("ra.page.dashboard")}
+              isActive={currentPath === "/"}
+            />
+            <NavigationButton
+              href="/contacts"
+              Icon={Users}
+              label={translate("resources.contacts.name", {
+                smart_count: 2,
+              })}
+              isActive={currentPath === "/contacts"}
+            />
+            <CreateButton />
+            <NavigationButton
+              href="/tasks"
+              Icon={ListTodo}
+              label={translate("resources.tasks.name", { smart_count: 2 })}
+              isActive={currentPath === "/tasks"}
+            />
+            <NavigationButton
+              href="/deals"
+              Icon={KanbanSquare}
+              label={translate("crm.menu.sales")}
+              isActive={currentPath === "/deals"}
+            />
+            <SettingsButton />
+          </>
+        )}
       </div>
     </nav>
   );
@@ -191,7 +235,8 @@ const CreateButton = () => {
   );
 };
 
-const SettingsButton = () => {
+/** For the roles without the settings of the company the page is only the profile and the sign-out */
+const SettingsButton = ({ isProfile = false }: { isProfile?: boolean }) => {
   const translate = useTranslate();
   const location = useLocation();
   const isActive = !!matchPath("/settings", location.pathname);
@@ -200,7 +245,7 @@ const SettingsButton = () => {
     <NavigationButton
       href="/settings"
       Icon={Settings}
-      label={translate("crm.settings.title")}
+      label={translate(isProfile ? "crm.profile.title" : "crm.settings.title")}
       isActive={isActive}
     />
   );
