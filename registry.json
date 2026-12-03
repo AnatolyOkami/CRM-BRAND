@@ -216,11 +216,19 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/sales/useStaffDirectory.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/sales/useGetSalesName.ts",
           "type": "registry:component"
         },
         {
           "path": "src/components/atomic-crm/sales/staffRoles.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/sales/staff.ts",
           "type": "registry:component"
         },
         {
@@ -265,6 +273,10 @@
         },
         {
           "path": "src/components/atomic-crm/root/config.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/root/MobileLanding.tsx",
           "type": "registry:component"
         },
         {
@@ -453,6 +465,10 @@
         },
         {
           "path": "src/components/atomic-crm/production/ProductionBoard.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/production/OrderNotes.tsx",
           "type": "registry:component"
         },
         {
@@ -736,6 +752,26 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/installation/useInstallation.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/installation/installJobs.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/installation/InstallationPage.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/installation/InstallJobCard.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/installation/InstallColumn.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/filters/FilterCategory.tsx",
           "type": "registry:component"
         },
@@ -829,6 +865,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/DealShow.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/DealResponsible.tsx",
           "type": "registry:component"
         },
         {

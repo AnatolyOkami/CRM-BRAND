@@ -1,6 +1,7 @@
 import type { Identifier } from "ra-core";
 
 import type {
+  NoteFile,
   OrderLink,
   ProductionShop,
   ProductionStage,
@@ -176,5 +177,5 @@ export type AddOrderNoteParams = {
   orderId: Identifier;
   body?: string;
   forInstaller?: boolean;
-  files?: { path: string; name: string; size?: number; type?: string }[];
+  files?: NoteFile[];
 };
