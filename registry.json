@@ -52,6 +52,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/workshops/WorkshopProgress.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/workshops/ShopTaskColumn.tsx",
           "type": "registry:component"
         },
@@ -456,10 +460,6 @@
           "type": "registry:component"
         },
         {
-          "path": "src/components/atomic-crm/production/OrderIndicators.tsx",
-          "type": "registry:component"
-        },
-        {
           "path": "src/components/atomic-crm/production/OrderDialog.tsx",
           "type": "registry:component"
         },
@@ -748,6 +748,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/paymentStatus.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/manualDeal.ts",
           "type": "registry:component"
         },
@@ -785,6 +789,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/PaymentDialog.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/PaymentBadge.tsx",
           "type": "registry:component"
         },
         {
