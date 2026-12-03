@@ -236,11 +236,9 @@ grant execute on function private.is_production_staff() to authenticated, servic
 revoke all on function private.order_file_deal_id(text) from public, anon;
 grant execute on function private.order_file_deal_id(text) to authenticated, service_role;
 
-revoke all on function public.handoff_deal_to_production(bigint, integer, text, text, date, jsonb, jsonb, text) from public, anon;
 revoke all on function public.transition_production_order(bigint, integer, text, text) from public, anon;
 revoke all on function public.open_notification(bigint) from public, anon;
 revoke all on function public.acknowledge_notification(bigint) from public, anon;
-grant execute on function public.handoff_deal_to_production(bigint, integer, text, text, date, jsonb, jsonb, text) to authenticated, service_role;
 grant execute on function public.transition_production_order(bigint, integer, text, text) to authenticated, service_role;
 grant execute on function public.open_notification(bigint) to authenticated, service_role;
 grant execute on function public.acknowledge_notification(bigint) to authenticated, service_role;
@@ -314,3 +312,22 @@ grant all on table public.lead_partners to service_role;
 grant all on sequence public.lead_partners_id_seq to service_role;
 revoke all on table private.lead_partner_secrets from public, anon, authenticated;
 grant all on table private.lead_partner_secrets to service_role;
+
+--
+-- Workshops: the tasks, the materials of the deal
+--
+
+revoke all on function private.has_shop_role(text) from public, anon;
+grant execute on function private.has_shop_role(text) to authenticated, service_role;
+
+revoke all on function public.send_to_workshop(bigint, text, text, text, date, text, jsonb, jsonb, timestamp with time zone, boolean, text) from public, anon;
+revoke all on function public.add_deal_material(bigint, text, text, text, text, text, bigint, text) from public, anon;
+revoke all on function public.remove_deal_material(bigint) from public, anon;
+grant execute on function public.send_to_workshop(bigint, text, text, text, date, text, jsonb, jsonb, timestamp with time zone, boolean, text) to authenticated, service_role;
+grant execute on function public.add_deal_material(bigint, text, text, text, text, text, bigint, text) to authenticated, service_role;
+grant execute on function public.remove_deal_material(bigint) to authenticated, service_role;
+
+revoke all on table public.deal_materials from anon, authenticated;
+grant select on table public.deal_materials to authenticated;
+grant all on table public.deal_materials to service_role;
+grant all on sequence public.deal_materials_id_seq to service_role;

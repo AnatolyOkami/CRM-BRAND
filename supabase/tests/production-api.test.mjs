@@ -56,20 +56,32 @@ const download = (token, path) =>
     headers: { apikey: PUB, Authorization: `Bearer ${token}` },
   });
 
-const handoff = (token, deal, extra = {}) =>
-  rpc(token, "handoff_deal_to_production", {
-    p_deal_id: deal.deal_id,
-    p_expected_version: deal.version,
+const inDays = (days) => new Date(Date.now() + days * 86400_000).toISOString();
+
+// Sends a part of the deal to a workshop; an unpaid deal needs the moment of the task "get the payment"
+const sendTo = (token, dealId, shop, extra = {}) =>
+  rpc(token, "send_to_workshop", {
+    p_deal_id: dealId,
+    p_shop: shop,
     p_product_name: "Баннер 3×6",
     p_instructions: "Люверсы по периметру",
+    p_payment_due_at: inDays(3),
     ...extra,
   });
 
-const getOrder = async (dealId) =>
-  (await rest(SECRET, "GET", `/rest/v1/production_orders?deal_id=eq.${dealId}`))
-    .body[0];
+const handoff = (token, deal, extra = {}) =>
+  sendTo(token, deal.deal_id, "typography", extra);
 
-// A signed deal handed over to the workshop: returns the order id
+const getOrder = async (dealId, shop = "typography") =>
+  (
+    await rest(
+      SECRET,
+      "GET",
+      `/rest/v1/production_orders?deal_id=eq.${dealId}&shop=eq.${shop}&order=sequence`,
+    )
+  ).body[0];
+
+// A deal agreed with the customer and sent to the typography: returns the ids
 const orderInWorkshop = async (name, extra = {}) => {
   const deal = await orderDeal(name);
   const res = await handoff(users.m1.token, deal, extra);
@@ -135,25 +147,28 @@ describe("the order stage", () => {
   });
 });
 
-describe("handoff_deal_to_production", () => {
-  it("creates one order with files and links and moves the deal", async () => {
+describe("send_to_workshop", () => {
+  it("creates a task with files, links and the number from the accounting system, and marks the card", async () => {
     const deal = await orderDeal("with materials");
     const path = `${deal.deal_id}/${RUN}-layout.txt`;
     assert.equal((await upload(users.m1.token, path)).status, 200);
 
     const res = await handoff(users.m1.token, deal, {
       p_due_date: "2026-12-24",
+      p_one_c_number: "1С-00412",
       p_files: [{ path, name: "layout.txt", size: 10, type: "text/plain" }],
       p_links: [{ url: "https://drive.example.com/maket", label: "Макет" }],
     });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.stage, "order", "the card does not move");
-    assert.equal(res.body.order_stage, "accepted");
+    assert.equal(res.body.stage, "in-progress");
+    assert.equal(res.body.shop, "typography");
+    assert.equal(res.body.sequence, 1);
 
     const order = await getOrder(deal.deal_id);
     assert.equal(order.product_name, "Баннер 3×6");
     assert.equal(order.instructions, "Люверсы по периметру");
     assert.equal(order.due_date, "2026-12-24");
+    assert.equal(order.one_c_number, "1С-00412");
     assert.equal(order.files_count, 1);
     assert.equal(order.links_count, 1);
     assert.equal(order.customer_name, "with materials Клиентов");
@@ -171,7 +186,7 @@ describe("handoff_deal_to_production", () => {
       ],
     );
     const marked = await getDeal(deal.deal_id);
-    assert.equal(marked.stage, "order");
+    assert.equal(marked.stage, "order", "the card does not move");
     assert.ok(marked.sent_to_production_at, "the card is marked as sent");
     const history = await rest(
       SECRET,
@@ -180,22 +195,64 @@ describe("handoff_deal_to_production", () => {
     );
     assert.deepEqual(
       history.body.map((h) => [h.event, h.to_stage]),
-      [["created", "accepted"]],
+      [["created", "in-progress"]],
     );
   });
 
-  it("accepts an order without any material", async () => {
-    const { orderId } = await orderInWorkshop("no materials");
-    const order = (
-      await rest(SECRET, "GET", `/rest/v1/production_orders?id=eq.${orderId}`)
-    ).body[0];
-    assert.equal(order.files_count, 0);
-    assert.equal(order.links_count, 0);
+  it("accepts a typography task without any material, but not wide format printing or signs", async () => {
+    const deal = await orderDeal("no materials");
+    const typography = await handoff(users.m1.token, deal);
+    assert.equal(typography.status, 200, JSON.stringify(typography.body));
+    for (const shop of ["wide-format", "signs"]) {
+      const res = await sendTo(users.m1.token, deal.deal_id, shop);
+      assert.equal(res.status, 422, shop);
+      assert.match(JSON.stringify(res.body), /file_required/);
+      assert.equal(await getOrder(deal.deal_id, shop), undefined, shop);
+    }
   });
 
-  it("returns the same order for a repeated and for a concurrent request", async () => {
+  it("sends the parts to the workshops separately: each gets its own copy with its own files", async () => {
+    const deal = await orderDeal("three workshops");
+    const ids = {};
+    for (const shop of ["signs", "wide-format", "typography"]) {
+      const path = `${deal.deal_id}/${RUN}-${shop}.txt`;
+      await upload(users.m1.token, path, `file of ${shop}`);
+      const res = await sendTo(users.m1.token, deal.deal_id, shop, {
+        p_product_name: `Изделие ${shop}`,
+        p_files: [{ path, name: `${shop}.txt` }],
+      });
+      assert.equal(res.status, 200, `${shop}: ${JSON.stringify(res.body)}`);
+      ids[shop] = res.body.order_id;
+    }
+    assert.equal(new Set(Object.values(ids)).size, 3);
+    const orders = await rest(
+      SECRET,
+      "GET",
+      `/rest/v1/production_orders?deal_id=eq.${deal.deal_id}&order=id`,
+    );
+    assert.deepEqual(
+      orders.body.map((o) => o.shop),
+      ["signs", "wide-format", "typography"],
+    );
+    // one deal, one card: the workshops do not multiply it
+    assert.equal(
+      (await rest(SECRET, "GET", `/rest/v1/deals?id=eq.${deal.deal_id}`)).body
+        .length,
+      1,
+    );
+    const finance = await rest(
+      users.m1.token,
+      "GET",
+      `/rest/v1/deals_finance?id=eq.${deal.deal_id}`,
+    );
+    assert.equal(finance.body.length, 1);
+    assert.equal(finance.body[0].orders_total, 3);
+    assert.equal(finance.body[0].orders_ready, 0);
+  });
+
+  it("returns the same task for a repeated and for a concurrent request, and adds a re-order only on demand", async () => {
     const deal = await orderDeal("twice");
-    const key = `handoff-${RUN}`;
+    const key = `send-${RUN}`;
     const [a, b, c] = await Promise.all([
       handoff(users.m1.token, deal, { p_request_key: key }),
       handoff(users.m1.token, deal, { p_request_key: key }),
@@ -218,6 +275,23 @@ describe("handoff_deal_to_production", () => {
       `/rest/v1/deal_stage_history?deal_id=eq.${deal.deal_id}&event=eq.handoff`,
     );
     assert.equal(history.body.length, 1);
+
+    const extra = await handoff(users.m1.token, deal, {
+      p_reorder: true,
+      p_product_name: "Дозаказ: ещё 100 визиток",
+    });
+    assert.equal(extra.status, 200, JSON.stringify(extra.body));
+    assert.equal(extra.body.sequence, 2);
+    assert.notEqual(extra.body.order_id, a.body.order_id);
+    const after = await rest(
+      SECRET,
+      "GET",
+      `/rest/v1/production_orders?deal_id=eq.${deal.deal_id}&order=sequence`,
+    );
+    assert.deepEqual(
+      after.body.map((o) => o.sequence),
+      [1, 2],
+    );
   });
 
   it("validates the request", async () => {
@@ -232,20 +306,23 @@ describe("handoff_deal_to_production", () => {
     const missingFile = await handoff(users.m1.token, deal, {
       p_files: [{ path: `${deal.deal_id}/not-uploaded.txt`, name: "x" }],
     });
+    assert.equal(missingFile.status, 422);
     assert.match(JSON.stringify(missingFile.body), /invalid_file/);
-    // a file of another deal cannot be attached
+    const badShop = await sendTo(users.m1.token, deal.deal_id, "kitchen");
+    assert.equal(badShop.status, 422);
+    assert.match(JSON.stringify(badShop.body), /invalid_shop/);
     const other = await orderDeal("other deal");
-    const otherPath = `${other.deal_id}/${RUN}-foreign.txt`;
-    await upload(users.m1.token, otherPath);
+    const path = `${other.deal_id}/${RUN}-foreign.txt`;
+    await upload(users.m1.token, path);
     const foreign = await handoff(users.m1.token, deal, {
-      p_files: [{ path: otherPath, name: "foreign" }],
+      p_files: [{ path, name: "x" }],
     });
+    assert.equal(foreign.status, 422);
     assert.match(JSON.stringify(foreign.body), /invalid_file/);
     assert.equal(await getOrder(deal.deal_id), undefined);
-    assert.equal((await getDeal(deal.deal_id)).stage, "order");
   });
 
-  it("needs the order stage and a fresh version, and a colleague may hand over too", async () => {
+  it("needs the order stage on, and a colleague may send too", async () => {
     const created = await rpc(users.m1.token, "create_manual_deal", {
       p_name: "unsigned",
       p_new_contact: { first_name: "U" },
@@ -255,43 +332,136 @@ describe("handoff_deal_to_production", () => {
     assert.match(JSON.stringify(early.body), /order_stage_required/);
 
     const deal = await orderDeal("owner rules");
-    const stale = await handoff(users.m1.token, {
-      ...deal,
-      version: deal.version - 1,
-    });
-    assert.equal(stale.status, 409);
-    assert.equal(await getOrder(deal.deal_id), undefined);
     const colleague = await handoff(users.m2.token, deal);
     assert.equal(colleague.status, 200, JSON.stringify(colleague.body));
     assert.ok(await getOrder(deal.deal_id));
+    for (const key of ["shop", "boss", "nobody"]) {
+      const denied = await handoff(users[key].token, deal, {
+        p_reorder: true,
+      });
+      assert.equal(denied.status, 403, key);
+    }
   });
 
-  it("is possible from the order stage on, whatever the design stage, and not before", async () => {
-    const early = await rpc(users.m1.token, "create_manual_deal", {
-      p_name: "too early",
-      p_new_contact: { first_name: "E" },
-    });
-    const tooEarly = await handoff(users.m1.token, early.body);
-    assert.equal(tooEarly.status, 422);
-    assert.match(JSON.stringify(tooEarly.body), /order_stage_required/);
-
-    // an agreed part may go before the design of the rest is over
+  it("is possible from the order stage on, whatever the design stage", async () => {
     const deal = await orderDeal("from design");
     const moved = await rpc(users.m1.token, "transition_deal", {
       p_deal_id: deal.deal_id,
       p_expected_version: deal.version,
       p_to_stage: "design-ready",
     });
-    const res = await handoff(users.m1.token, {
-      ...deal,
-      version: moved.body.version,
-    });
+    const res = await handoff(users.m1.token, deal);
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.stage, "design-ready");
+    assert.equal((await getDeal(deal.deal_id)).stage, "design-ready");
+    assert.equal(moved.status, 200);
   });
 
-  it("keeps the deal on the board after the handoff, finished only with the order", async () => {
-    const { dealId } = await orderInWorkshop("on the board");
+  it("asks for the moment of the task 'get the payment' while the deal is not paid in full, and reuses the task", async () => {
+    const deal = await orderDeal("payment task");
+    const without = await handoff(users.m1.token, deal, {
+      p_payment_due_at: null,
+    });
+    assert.equal(without.status, 422);
+    assert.match(JSON.stringify(without.body), /payment_due_required/);
+    assert.equal(await getOrder(deal.deal_id), undefined);
+
+    const due = inDays(2);
+    const first = await handoff(users.m1.token, deal, {
+      p_payment_due_at: due,
+    });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    const tasks = async () =>
+      (
+        await rest(
+          SECRET,
+          "GET",
+          `/rest/v1/tasks?deal_id=eq.${deal.deal_id}&type=eq.payment`,
+        )
+      ).body;
+    assert.equal((await tasks()).length, 1);
+    assert.equal(new Date((await tasks())[0].due_date).toISOString(), due);
+
+    // the next sending reuses the task, without asking again, and may move its date
+    const path = `${deal.deal_id}/${RUN}-signs.txt`;
+    await upload(users.m1.token, path);
+    const second = await sendTo(users.m1.token, deal.deal_id, "signs", {
+      p_payment_due_at: null,
+      p_files: [{ path, name: "signs.txt" }],
+    });
+    assert.equal(second.status, 200, JSON.stringify(second.body));
+    assert.equal((await tasks()).length, 1);
+    const later = inDays(5);
+    const third = await sendTo(users.m1.token, deal.deal_id, "typography", {
+      p_reorder: true,
+      p_payment_due_at: later,
+    });
+    assert.equal(third.status, 200, JSON.stringify(third.body));
+    const open = await tasks();
+    assert.equal(open.length, 1);
+    assert.equal(new Date(open[0].due_date).toISOString(), later);
+  });
+
+  it("closes the reminder when the deal is paid in full, with a record in the history", async () => {
+    const deal = await orderDeal("paid in full");
+    await handoff(users.m1.token, deal);
+    const open = await rest(
+      SECRET,
+      "GET",
+      `/rest/v1/tasks?deal_id=eq.${deal.deal_id}&type=eq.payment&done_date=is.null`,
+    );
+    assert.equal(open.body.length, 1);
+
+    const partly = await rpc(users.m1.token, "register_payment", {
+      p_deal_id: deal.deal_id,
+      p_kind: "payment",
+      p_amount: 40000,
+    });
+    assert.equal(partly.status, 200);
+    assert.equal(
+      (
+        await rest(
+          SECRET,
+          "GET",
+          `/rest/v1/tasks?deal_id=eq.${deal.deal_id}&type=eq.payment&done_date=is.null`,
+        )
+      ).body.length,
+      1,
+    );
+    const rest60 = await rpc(users.m1.token, "register_payment", {
+      p_deal_id: deal.deal_id,
+      p_kind: "payment",
+      p_amount: 60000,
+    });
+    assert.equal(rest60.status, 200);
+    const left = await rest(
+      SECRET,
+      "GET",
+      `/rest/v1/tasks?deal_id=eq.${deal.deal_id}&type=eq.payment&done_date=is.null`,
+    );
+    assert.deepEqual(left.body, []);
+    const history = await rest(
+      SECRET,
+      "GET",
+      `/rest/v1/deal_stage_history?deal_id=eq.${deal.deal_id}&event=eq.payment_due&order=id`,
+    );
+    assert.equal(history.body.length, 2);
+    assert.match(history.body[1].reason, /Полная оплата/);
+
+    // a deal that is paid in full is sent without the reminder
+    const paid = await orderDeal("already paid");
+    await rpc(users.m1.token, "register_payment", {
+      p_deal_id: paid.deal_id,
+      p_kind: "payment",
+      p_amount: 100000,
+    });
+    const free = await handoff(users.m1.token, paid, {
+      p_payment_due_at: null,
+    });
+    assert.equal(free.status, 200, JSON.stringify(free.body));
+  });
+
+  it("keeps the deal on the board after the sending, finished only when every task is ready", async () => {
+    const { dealId, orderId } = await orderInWorkshop("on the board");
     const row = await getDeal(dealId);
     const won = await rpc(users.m1.token, "transition_deal", {
       p_deal_id: dealId,
@@ -301,13 +471,26 @@ describe("handoff_deal_to_production", () => {
     assert.equal(won.status, 422);
     assert.match(JSON.stringify(won.body), /won_requires_ready_order/);
 
-    const moved = await rpc(users.m1.token, "transition_deal", {
-      p_deal_id: dealId,
-      p_expected_version: row.version,
-      p_to_stage: "approved",
+    // a second task that is not ready keeps the deal open
+    const path = `${dealId}/${RUN}-second.txt`;
+    await upload(users.m1.token, path);
+    const second = await sendTo(users.m1.token, dealId, "signs", {
+      p_files: [{ path, name: "x" }],
     });
-    assert.equal(moved.status, 200, JSON.stringify(moved.body));
-    assert.ok((await getDeal(dealId)).sent_to_production_at);
+    await moveOrder(users.shop.token, orderId, "ready", 1);
+    const still = await rpc(users.m1.token, "transition_deal", {
+      p_deal_id: dealId,
+      p_expected_version: (await getDeal(dealId)).version,
+      p_to_stage: "won",
+    });
+    assert.equal(still.status, 422, "the signs task is not ready");
+    await moveOrder(users.boss.token, second.body.order_id, "ready", 1);
+    const done = await rpc(users.m1.token, "transition_deal", {
+      p_deal_id: dealId,
+      p_expected_version: (await getDeal(dealId)).version,
+      p_to_stage: "won",
+    });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
   });
 
   it("cannot be bypassed through the Data API", async () => {
@@ -318,6 +501,7 @@ describe("handoff_deal_to_production", () => {
       "/rest/v1/production_orders",
       {
         deal_id: deal.deal_id,
+        shop: "typography",
         product_name: "x",
       },
     );
@@ -326,26 +510,34 @@ describe("handoff_deal_to_production", () => {
       users.m1.token,
       "PATCH",
       `/rest/v1/deals?id=eq.${deal.deal_id}`,
-      { stage: "sent-to-production" },
+      { sent_to_production_at: new Date().toISOString() },
     );
     assert.equal(patch.status, 403);
   });
 });
 
 describe("the workshop", () => {
-  it("sees every handed over order and nothing of sales", async () => {
+  it("sees the tasks of its own workshop and nothing of sales", async () => {
     const { dealId, orderId } = await orderInWorkshop("workshop view");
+    // the signs workshop does not see the task of the typography
+    const foreign = await rest(
+      users.boss.token,
+      "GET",
+      `/rest/v1/production_orders?id=eq.${orderId}`,
+    );
+    assert.deepEqual(foreign.body, []);
     for (const key of ["shop", "boss"]) {
       const orders = await rest(
         users[key].token,
         "GET",
-        `/rest/v1/production_orders?id=eq.${orderId}`,
+        `/rest/v1/production_orders?deal_id=eq.${dealId}`,
       );
-      assert.equal(orders.body.length, 1, key);
-      assert.equal(orders.body[0].customer_name, "workshop view Клиентов");
-      // nothing about money in the answer
-      assert.ok(!("amount" in orders.body[0]));
-
+      assert.equal(orders.body.length, key === "shop" ? 1 : 0, key);
+      if (key === "shop") {
+        assert.equal(orders.body[0].customer_name, "workshop view Клиентов");
+        // nothing about money in the answer
+        assert.ok(!("amount" in orders.body[0]));
+      }
       for (const table of [
         "deals",
         "contacts",
@@ -372,7 +564,7 @@ describe("the workshop", () => {
     }
   });
 
-  it("reads the files of an order, and only of an order", async () => {
+  it("reads the files of the task of its own workshop, and of no other", async () => {
     const deal = await orderDeal("files access");
     const path = `${deal.deal_id}/${RUN}-print.txt`;
     await upload(users.m1.token, path, "secret layout");
@@ -386,6 +578,8 @@ describe("the workshop", () => {
     const shop = await download(users.shop.token, path);
     assert.equal(shop.status, 200);
     assert.equal(await shop.text(), "secret layout");
+    // the signs workshop has no task with this file
+    assert.notEqual((await download(users.boss.token, path)).status, 200);
     assert.equal((await download(users.m1.token, path)).status, 200);
     // a colleague works with the deal, so with its files too
     assert.equal((await download(users.m2.token, path)).status, 200);
@@ -425,19 +619,19 @@ describe("the workshop", () => {
     assert.equal(head.body.length, 1);
   });
 
-  it("is the only one who moves an order, next to the owner who holds every role", async () => {
+  it("is moved only by the people of its workshop, next to the owner who holds every role", async () => {
     const { orderId } = await orderInWorkshop("who moves");
-    for (const key of ["m1", "nobody"]) {
-      const res = await moveOrder(users[key].token, orderId, "in-progress", 1);
+    for (const key of ["m1", "nobody", "boss"]) {
+      const res = await moveOrder(users[key].token, orderId, "ready", 1);
       assert.equal(res.status, 403, key);
     }
-    const ok = await moveOrder(users.shop.token, orderId, "in-progress", 1);
+    const ok = await moveOrder(users.shop.token, orderId, "ready", 1);
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const direct = await rest(
       users.shop.token,
       "PATCH",
       `/rest/v1/production_orders?id=eq.${orderId}`,
-      { stage: "ready" },
+      { stage: "in-progress" },
     );
     assert.ok([401, 403].includes(direct.status));
   });
@@ -446,17 +640,9 @@ describe("the workshop", () => {
 describe("ready order and the pinned notification", () => {
   it("creates one notification for the responsible manager in the same transition", async () => {
     const { dealId, orderId } = await orderInWorkshop("notify me");
-    const started = await moveOrder(
-      users.shop.token,
-      orderId,
-      "in-progress",
-      1,
-    );
-    assert.equal(started.status, 200);
-    assert.equal(started.body.notified, false);
     assert.deepEqual(await notificationsOf(orderId), []);
 
-    const ready = await moveOrder(users.shop.token, orderId, "ready", 2);
+    const ready = await moveOrder(users.shop.token, orderId, "ready", 1);
     assert.equal(ready.status, 200, JSON.stringify(ready.body));
     assert.equal(ready.body.notified, true);
 
@@ -465,7 +651,8 @@ describe("ready order and the pinned notification", () => {
     assert.equal(list[0].recipient_sales_id, users.m1.salesId);
     assert.equal(list[0].kind, "order_ready");
     assert.equal(list[0].deal_id, dealId);
-    assert.equal(list[0].payload.order_number, orderId);
+    assert.equal(list[0].payload.order_number, dealId);
+    assert.equal(list[0].payload.shop, "typography");
     assert.equal(list[0].payload.customer_name, "notify me Клиентов");
     assert.equal(list[0].acknowledged_at, null);
 
@@ -480,18 +667,17 @@ describe("ready order and the pinned notification", () => {
     );
     assert.deepEqual(
       history.body.map((h) => `${h.from_stage ?? "-"}>${h.to_stage}`),
-      ["->accepted", "accepted>in-progress", "in-progress>ready"],
+      ["->in-progress", "in-progress>ready"],
     );
   });
 
   it("does not duplicate the notification for a repeated or concurrent transition", async () => {
     const { orderId } = await orderInWorkshop("no duplicates");
-    await moveOrder(users.shop.token, orderId, "in-progress", 1);
     const key = `ready-${RUN}`;
     const results = await Promise.all([
-      moveOrder(users.shop.token, orderId, "ready", 2, key),
-      moveOrder(users.shop.token, orderId, "ready", 2, key),
-      moveOrder(users.boss.token, orderId, "ready", 2, `${key}-boss`),
+      moveOrder(users.shop.token, orderId, "ready", 1, key),
+      moveOrder(users.shop.token, orderId, "ready", 1, key),
+      moveOrder(users.admin.token, orderId, "ready", 1, `${key}-owner`),
     ]);
     for (const res of results) {
       assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -502,7 +688,7 @@ describe("ready order and the pinned notification", () => {
     );
     assert.equal((await notificationsOf(orderId)).length, 1);
     // a later repeat after the commit changes nothing either
-    const again = await moveOrder(users.shop.token, orderId, "ready", 3);
+    const again = await moveOrder(users.shop.token, orderId, "ready", 2);
     assert.equal(again.status, 200);
     assert.equal((await notificationsOf(orderId)).length, 1);
   });
@@ -525,11 +711,12 @@ describe("ready order and the pinned notification", () => {
 
   it("rejects a stale version of the order", async () => {
     const { orderId } = await orderInWorkshop("stale order");
-    await moveOrder(users.shop.token, orderId, "in-progress", 1);
-    const stale = await moveOrder(users.boss.token, orderId, "ready", 1);
+    await moveOrder(users.shop.token, orderId, "ready", 1);
+    await moveOrder(users.shop.token, orderId, "in-progress", 2);
+    const stale = await moveOrder(users.admin.token, orderId, "ready", 2);
     assert.equal(stale.status, 409);
     assert.match(JSON.stringify(stale.body), /order_version_conflict/);
-    assert.deepEqual(await notificationsOf(orderId), []);
+    assert.equal((await notificationsOf(orderId)).length, 1);
   });
 
   it("shows the ready order to the manager, who can then close the deal as won", async () => {

@@ -1,3 +1,4 @@
+import type { ProductionShop, ProductionStage } from "../types";
 import {
   hasInstallerRole,
   hasSalesRole,
@@ -10,6 +11,13 @@ import {
  */
 export type BoardColumn =
   | { id: string; kind: "stage"; stage: string }
+  | {
+      id: string;
+      kind: "shop";
+      shop: ProductionShop;
+      stage: ProductionStage;
+      labelKey: string;
+    }
   | { id: string; kind: "card"; labelKey: string };
 
 export interface BoardGroup {
@@ -39,9 +47,21 @@ const card = (id: string, labelKey: string): BoardColumn => ({
   labelKey,
 });
 
-const shopColumns = (shop: string): BoardColumn[] => [
-  card(`${shop}-in-progress`, "crm.board.columns.in_progress"),
-  card(`${shop}-done`, "crm.board.columns.done"),
+const shopColumns = (shop: ProductionShop): BoardColumn[] => [
+  {
+    id: `${shop}-in-progress`,
+    kind: "shop",
+    shop,
+    stage: "in-progress",
+    labelKey: "crm.board.columns.in_progress",
+  },
+  {
+    id: `${shop}-done`,
+    kind: "shop",
+    shop,
+    stage: "ready",
+    labelKey: "crm.board.columns.done",
+  },
 ];
 
 /** The groups left to right, in this order always, even when a group has no cards yet. */
@@ -113,4 +133,23 @@ export const getVisibleGroups = (roles?: WorkingRole[]): BoardGroup[] => {
   }
   if (hasInstallerRole(roles)) visible.add("installation");
   return BOARD_GROUPS.filter((group) => visible.has(group.id));
+};
+
+/** The direction (the tone) of a stage of the deal: sales, design, the end of the order, the refusal. */
+export const stageDirection = (stage: string): string => {
+  if (["opportunity", "processing", "order"].includes(stage)) return "sales";
+  if (
+    [
+      "design-task",
+      "design-in-progress",
+      "design-ready",
+      "approval",
+      "approved",
+    ].includes(stage)
+  ) {
+    return "design";
+  }
+  if (stage === "won") return "completion";
+  if (stage === "lost") return "lost";
+  return "sales";
 };

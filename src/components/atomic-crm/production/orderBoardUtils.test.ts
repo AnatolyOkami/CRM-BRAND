@@ -13,9 +13,9 @@ describe("isOrderLate", () => {
 
   it("is not late today, without a date, or once the order is ready", () => {
     expect(
-      isOrderLate({ stage: "accepted", due_date: "2026-11-20" }, today),
+      isOrderLate({ stage: "in-progress", due_date: "2026-11-20" }, today),
     ).toBe(false);
-    expect(isOrderLate({ stage: "accepted", due_date: null }, today)).toBe(
+    expect(isOrderLate({ stage: "in-progress", due_date: null }, today)).toBe(
       false,
     );
     expect(isOrderLate({ stage: "ready", due_date: "2026-01-01" }, today)).toBe(
@@ -25,10 +25,10 @@ describe("isOrderLate", () => {
 });
 
 describe("planOrderMove", () => {
-  it("moves to another column, including back from ready", () => {
-    expect(planOrderMove({ stage: "accepted" }, "in-progress")).toEqual({
+  it("moves between the two columns, including back from ready", () => {
+    expect(planOrderMove({ stage: "in-progress" }, "ready")).toEqual({
       kind: "move",
-      toStage: "in-progress",
+      toStage: "ready",
     });
     expect(planOrderMove({ stage: "ready" }, "in-progress")).toEqual({
       kind: "move",

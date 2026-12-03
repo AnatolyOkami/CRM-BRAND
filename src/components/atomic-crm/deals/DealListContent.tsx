@@ -5,11 +5,15 @@ import {
   useListContext,
   useTranslate,
 } from "ra-core";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { hasSalesRole, isSalesHead } from "../providers/commons/canAccess";
 import { useConfigurationContext } from "../root/ConfigurationContext";
-import type { Deal } from "../types";
+import { OrderDialog } from "../production/OrderDialog";
+import { useOrderCommands } from "../production/useOrderCommands";
+import type { Deal, ProductionOrder } from "../types";
+import { ShopTaskColumn } from "../workshops/ShopTaskColumn";
+import { canMoveShopTask, parseShopDroppableId } from "../workshops/shops";
 import { getNeighborId } from "./boardUtils";
 import { BoardScroller } from "./BoardScroller";
 import { getVisibleGroups, type BoardGroup } from "./boardLayout";
@@ -18,13 +22,19 @@ import { findDealLabel } from "./dealUtils";
 import { useDealBoardCommands } from "./useDealBoardCommands";
 
 /**
- * The sales board. Every column loads its own page of cards, so a long queue never hides behind the
- * first hundred cards; every move is one server command (claim, transition, release).
+ * The single board, from the lead to the installation. Every column loads its own page of cards, so a
+ * long queue never hides behind the first hundred cards; every move is one server command. The deal
+ * columns come from the deals, the workshop columns from the tasks of the workshops.
  */
-export const DealListContent = () => {
+export const UnifiedBoard = ({
+  filterValues,
+}: {
+  filterValues: Record<string, unknown>;
+}) => {
   const { dealStages } = useConfigurationContext();
-  const { filterValues } = useListContext();
   const { identity } = useGetIdentity();
+  const orderCommands = useOrderCommands();
+  const [openedOrder, setOpenedOrder] = useState<ProductionOrder | null>(null);
   const commands = useDealBoardCommands();
 
   // Old deals that signed a contract in the first pipeline: their column exists while they wait
@@ -68,9 +78,30 @@ export const DealListContent = () => {
     canSell: hasSalesRole(identity?.roles),
   };
 
+  // The tasks each workshop column currently shows
+  const orderColumns = useRef<Record<string, ProductionOrder[]>>({});
+  const onOrderData = useCallback((id: string, orders: ProductionOrder[]) => {
+    orderColumns.current[id] = orders;
+  }, []);
+
   const onDragEnd: OnDragEndResponder = (result) => {
     const { destination, source, draggableId } = result;
     if (!destination) return;
+
+    // A task of a workshop moves inside the pair of columns of its own workshop
+    const fromShop = parseShopDroppableId(source.droppableId);
+    if (fromShop) {
+      const toShop = parseShopDroppableId(destination.droppableId);
+      const order = orderColumns.current[source.droppableId]?.find(
+        (candidate) => `order-${candidate.id}` === draggableId,
+      );
+      if (order && toShop && toShop.shop === fromShop.shop) {
+        void orderCommands.moveOrder(order, toShop.stage);
+      }
+      return;
+    }
+    // A deal card never goes to a workshop column: the workshops get tasks through the sending
+    if (parseShopDroppableId(destination.droppableId)) return;
 
     const deal = columns.current[source.droppableId]?.find(
       (candidate) => String(candidate.id) === draggableId,
@@ -105,9 +136,10 @@ export const DealListContent = () => {
               key={group.id}
               data-board-group={group.id}
               aria-label={translate(group.labelKey)}
-              className="flex shrink-0 flex-col gap-2 rounded-xl bg-muted/40 px-3 pb-2 pt-2"
+              data-direction={group.id}
+              className="flex shrink-0 flex-col gap-2 rounded-xl border border-[var(--dir-border)] bg-[var(--dir-bg)] px-3 pb-2 pt-2"
             >
-              <h2 className="text-center text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              <h2 className="text-center text-sm font-semibold uppercase tracking-wide text-[var(--dir-ink)]">
                 {translate(group.labelKey)}
               </h2>
               <div className="flex gap-3">
@@ -122,6 +154,16 @@ export const DealListContent = () => {
                       viewer={viewer}
                       onData={onData}
                     />
+                  ) : column.kind === "shop" ? (
+                    <ShopTaskColumn
+                      key={column.id}
+                      shop={column.shop}
+                      stage={column.stage}
+                      label={translate(column.labelKey)}
+                      canMove={canMoveShopTask(identity?.roles, column.shop)}
+                      onData={onOrderData}
+                      onOpen={setOpenedOrder}
+                    />
                   ) : (
                     <CardColumn
                       key={column.id}
@@ -135,8 +177,19 @@ export const DealListContent = () => {
         </BoardScroller>
       </DragDropContext>
       {commands.lostDialog}
+      <OrderDialog
+        order={openedOrder}
+        canOpenDeal={viewer.canSell}
+        onClose={() => setOpenedOrder(null)}
+      />
     </>
   );
+};
+
+/** The board of the sales section: the filters of the list apply to its deal columns. */
+export const DealListContent = () => {
+  const { filterValues } = useListContext();
+  return <UnifiedBoard filterValues={filterValues} />;
 };
 
 /** A column of the cards of a workshop or of the installation: they come with the next stages of the work. */

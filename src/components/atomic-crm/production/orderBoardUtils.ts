@@ -1,10 +1,6 @@
 import type { ProductionOrder, ProductionStage } from "../types";
 
-export const PRODUCTION_STAGES: ProductionStage[] = [
-  "accepted",
-  "in-progress",
-  "ready",
-];
+export const PRODUCTION_STAGES: ProductionStage[] = ["in-progress", "ready"];
 
 /** An unfinished order is late when its due date is before today. */
 export const isOrderLate = (

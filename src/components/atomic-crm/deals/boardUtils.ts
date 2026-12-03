@@ -15,23 +15,6 @@ const RETIRED_STAGES = [
   "contract-signed",
 ];
 
-/** Stages from which a deal can be sent to production: from the agreed order on, whatever the design stage. */
-export const HANDOFF_STAGES = [
-  "order",
-  "design-task",
-  "design-in-progress",
-  "design-ready",
-  "approval",
-  "approved",
-  "contract-signed",
-];
-
-/** A deal can be sent to production once, from the order stage on. */
-export const canHandoff = (
-  deal: Pick<Deal, "stage"> & { sent_to_production_at?: string | null },
-): boolean =>
-  !deal.sent_to_production_at && HANDOFF_STAGES.includes(deal.stage);
-
 export type ReplyStatus =
   | { kind: "none" }
   | { kind: "replied" }

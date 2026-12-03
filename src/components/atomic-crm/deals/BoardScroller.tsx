@@ -111,6 +111,9 @@ export const BoardScroller = ({
     ) {
       return;
     }
+    // no text selection while the board is dragged, and a selection made earlier goes away
+    event.preventDefault();
+    window.getSelection()?.removeAllRanges();
     const startX = event.clientX;
     const startLeft = el.scrollLeft;
     setPanning(true);
@@ -171,13 +174,16 @@ export const BoardScroller = ({
         ref={content}
         data-testid="board-content"
         className={cn(
-          "overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "min-h-[70vh] overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           panning ? "cursor-grabbing select-none" : "cursor-grab",
         )}
         onScroll={onContentScroll}
         onPointerDown={onPointerDown}
       >
-        <div ref={inner} className="relative flex w-max gap-6 pr-4">
+        <div
+          ref={inner}
+          className="relative flex min-h-[70vh] w-max gap-6 pr-4"
+        >
           {children}
         </div>
       </div>

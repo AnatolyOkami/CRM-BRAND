@@ -636,7 +636,7 @@ export const russianCrmMessages = {
       stages: {
         accepted: "Принято в производство",
         "in-progress": "В работе",
-        ready: "Готово к выдаче",
+        ready: "Готово",
       },
       contract: "Договор",
       contract_signed_on: "Подписан %{date}",
@@ -658,6 +658,8 @@ export const russianCrmMessages = {
     notifications: {
       panel: "Заказы, готовые к выдаче",
       order_ready: "Заказ №%{number} для %{customer} готов к выдаче",
+      order_ready_shop:
+        "Заказ №%{number} для %{customer}: готово в цехе «%{shop}»",
       open: "Открыть",
       confirm: "Подтвердить, что увидел",
       confirm_error: "Не удалось сохранить подтверждение, повторите",
@@ -691,7 +693,7 @@ export const russianCrmMessages = {
         amount: "Сумма сделки",
         paid: "Оплачено",
         balance: "Остаток",
-        workshop: "Цех: %{status}",
+        workshop: "Цеха: %{ready} из %{total} готово",
         workshop_due: "срок %{date}",
         overdue: "Просрочено",
         unassigned: "Не назначена",
@@ -818,9 +820,13 @@ export const russianCrmMessages = {
         in_production_locked:
           "Сделка в производстве может перейти только в «Выиграна».",
         won_requires_ready_order:
-          "Сделка становится выигранной после готовности заказа в цехе.",
-        order_stage_required:
-          "Передать в производство можно из этапов «Заказ», «Согласование» и «Согласован».",
+          "Заказ завершается, когда все задания цехов готовы.",
+        order_stage_required: "Отправлять в цех можно с этапа «Заказ».",
+        file_required: "Для этого цеха нужен файл с размерами и ТЗ.",
+        payment_due_required:
+          "Сделка не оплачена полностью: укажите дату и время задачи «Получить оплату».",
+        invalid_shop: "Неизвестный цех.",
+        material_not_found: "Файл или ссылка уже удалены.",
         invalid_stage: "В этот этап больше нельзя переводить сделки.",
         result_required: "Опишите, как прошёл звонок.",
         recall_in_past: "Время повторного звонка уже прошло.",
@@ -838,6 +844,58 @@ export const russianCrmMessages = {
         payment_in_future: "Дата не может быть в будущем.",
         deal_closed: "Сделка закрыта.",
       },
+    },
+    payment_status: {
+      unknown: "Сумма не указана",
+      unpaid: "Не оплачено",
+      partial: "Частично оплачено",
+      paid: "Оплачено полностью",
+      overpaid: "Переплата",
+    },
+    shops: {
+      typography: "Типография",
+      wide_format: "Широкоформатная печать",
+      signs: "Вывески",
+    },
+    workshops: {
+      title: "Цеха",
+      not_yet: "Отправлять в цех можно с этапа «Заказ».",
+      not_sent: "Не отправлено",
+      tasks_count: "Заданий: %{count}",
+      reorder_n: "дозаказ №%{n}",
+      due: "срок %{date}",
+      one_c: "1С: %{number}",
+      show_materials: "Показать материалы",
+      hide_materials: "Скрыть материалы",
+      send: "Отправить в «%{shop}»",
+      add_reorder: "Добавить дозаказ",
+      shop: "Цех",
+      open_deal: "Открыть сделку",
+    },
+    send_dialog: {
+      title: "Отправить в цех «%{shop}»",
+      title_reorder: "Дозаказ в цех «%{shop}»",
+      comment: "Комментарий для цеха",
+      one_c_number: "Номер заказа из 1С",
+      one_c_too_long: "Не больше 40 символов",
+      file_required: "Приложите файл с размерами и ТЗ",
+      file_hint_required:
+        "Для этого цеха нужен файл с размерами и ТЗ. Ссылки дополняют файл.",
+      file_hint_optional:
+        "Файлы и ссылки необязательны. Можно продублировать то, что уже есть в сделке.",
+      payment_due: "Когда получить оплату",
+      payment_hint:
+        "Сделка не оплачена полностью: поставьте дату и время задачи «Получить оплату».",
+      payment_hint_existing:
+        "Задача «Получить оплату» уже есть, её можно оставить или изменить срок.",
+      payment_due_required: "Укажите дату и время задачи «Получить оплату»",
+      submit: "Отправить в «%{shop}»",
+      done: "Задание отправлено в цех «%{shop}»",
+      error: "Не удалось отправить задание в цех",
+    },
+    deal_materials: {
+      title: "Файлы и ссылки сделки",
+      hint: "Файлы можно добавлять на любом этапе: до производства, во время него и после. Цех видит только материалы своего задания.",
     },
     lost_dialog: {
       title: "Отказ по заявке",
@@ -967,7 +1025,9 @@ export const russianCrmMessages = {
       released: "Возвращена в очередь",
       call: "Записан результат звонка",
       source: "Источник изменён",
-      handoff: "Отправлено на производство",
+      handoff: "Отправлено в цех",
+      payment_due: "Напоминание об оплате",
+      material: "Файлы и ссылки",
       stage: "%{from} → %{to}",
       by: "автор: %{name}",
     },

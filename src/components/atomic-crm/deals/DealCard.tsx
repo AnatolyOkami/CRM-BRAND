@@ -30,7 +30,6 @@ import { getDateFnsLocale } from "../misc/RelativeDate";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { useGetSalesName } from "../sales/useGetSalesName";
 import { useLeadSources } from "../leads/useLeadSources";
-import { OrderIndicators } from "../production/OrderIndicators";
 import type {
   Contact,
   Deal,
@@ -38,7 +37,10 @@ import type {
   StaffRoleRecord,
   Task,
 } from "../types";
-import { canHandoff, getReplyStatus } from "./boardUtils";
+import { WorkshopProgress } from "../workshops/WorkshopProgress";
+import { getReplyStatus } from "./boardUtils";
+import { stageDirection } from "./boardLayout";
+import { PaymentBadge } from "./PaymentBadge";
 import { formatDealCategories } from "./dealUtils";
 import type { useDealBoardCommands } from "./useDealBoardCommands";
 
@@ -54,14 +56,18 @@ export const DealCard = ({
   deal,
   index,
   nextTask,
-  order,
+  tasks = [],
+  paid,
   commands,
   viewer,
 }: {
   deal: Deal;
   index: number;
   nextTask?: Task;
-  order?: ProductionOrder;
+  /** The tasks of the workshops of the deal */
+  tasks?: ProductionOrder[];
+  /** What is paid of the deal, net of the refunds; unknown for the people who do not see the money */
+  paid?: number;
   commands: Commands;
   viewer: DealCardViewer;
 }) => {
@@ -79,7 +85,8 @@ export const DealCard = ({
           snapshot={snapshot}
           deal={deal}
           nextTask={nextTask}
-          order={order}
+          tasks={tasks}
+          paid={paid}
           commands={commands}
           viewer={viewer}
         />
@@ -93,7 +100,8 @@ export const DealCardContent = ({
   snapshot,
   deal,
   nextTask,
-  order,
+  tasks = [],
+  paid,
   commands,
   viewer,
 }: {
@@ -101,7 +109,8 @@ export const DealCardContent = ({
   snapshot?: any;
   deal: Deal;
   nextTask?: Task;
-  order?: ProductionOrder;
+  tasks?: ProductionOrder[];
+  paid?: number;
   commands?: Commands;
   viewer?: DealCardViewer;
 }) => {
@@ -150,7 +159,8 @@ export const DealCardContent = ({
     >
       <RecordContextProvider value={deal}>
         <Card
-          className={`py-3 transition-all duration-200 ${
+          data-direction={stageDirection(deal.stage)}
+          className={`border-l-4 border-l-[var(--dir-accent)] py-3 transition-all duration-200 ${
             snapshot?.isDragging
               ? "opacity-90 transform rotate-1 shadow-lg"
               : "shadow-sm hover:shadow-md"
@@ -221,12 +231,15 @@ export const DealCardContent = ({
               )}
             </div>
 
+            {paid !== undefined && (
+              <PaymentBadge amount={deal.amount ?? null} paid={paid} />
+            )}
             {deal.sent_to_production_at && (
               <Badge variant="secondary" className="w-fit">
                 {translate("crm.board.sent_to_production")}
               </Badge>
             )}
-            {order && <OrderIndicators order={order} />}
+            <WorkshopProgress tasks={tasks} />
 
             <p className="truncate text-xs text-muted-foreground">
               {nextTask
@@ -328,14 +341,7 @@ const CardMenu = ({
               </DropdownMenuItem>
             ))}
         </DropdownMenuGroup>
-        {(canRecordCall || canRelease || canHandoff(deal)) && (
-          <DropdownMenuSeparator />
-        )}
-        {canHandoff(deal) && (
-          <DropdownMenuItem onClick={() => commands.handoffDeal(deal)}>
-            {translate("crm.board.handoff")}
-          </DropdownMenuItem>
-        )}
+        {(canRecordCall || canRelease) && <DropdownMenuSeparator />}
         {canRecordCall && (
           <DropdownMenuItem onClick={() => commands.callDeal(deal)}>
             {translate("crm.board.call_result")}

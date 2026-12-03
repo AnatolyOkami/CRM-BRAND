@@ -44,6 +44,38 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/workshops/shops.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/formatSize.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/WorkshopProgress.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/ShopTaskColumn.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/SendToShopDialog.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/MaterialsForm.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/DealWorkshops.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/workshops/DealMaterials.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/tasks/tasksPredicate.ts",
           "type": "registry:component"
         },
@@ -428,10 +460,6 @@
           "type": "registry:component"
         },
         {
-          "path": "src/components/atomic-crm/production/OrderIndicators.tsx",
-          "type": "registry:component"
-        },
-        {
           "path": "src/components/atomic-crm/production/OrderDialog.tsx",
           "type": "registry:component"
         },
@@ -720,6 +748,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/paymentStatus.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/manualDeal.ts",
           "type": "registry:component"
         },
@@ -760,6 +792,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/PaymentBadge.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/OnlyMineInput.tsx",
           "type": "registry:component"
         },
@@ -768,19 +804,11 @@
           "type": "registry:component"
         },
         {
-          "path": "src/components/atomic-crm/deals/HandoffDialog.tsx",
-          "type": "registry:component"
-        },
-        {
           "path": "src/components/atomic-crm/deals/DealShow.tsx",
           "type": "registry:component"
         },
         {
           "path": "src/components/atomic-crm/deals/DealPayments.tsx",
-          "type": "registry:component"
-        },
-        {
-          "path": "src/components/atomic-crm/deals/DealOrderBlock.tsx",
           "type": "registry:component"
         },
         {

@@ -15,6 +15,8 @@ import type {
   Deal,
   DealNote,
   DealCommandResult,
+  ProductionShop,
+  ProductionStage,
   FinanceSummary,
   ManualDealData,
   NotificationEvent,
@@ -413,7 +415,20 @@ export const createDataProvider = ({
       // The demo has no role restrictions
     },
     // The production module needs the real backend: files, orders and notifications are stored there
-    handoffDeal: async (): Promise<DealCommandResult> => {
+    sendToWorkshop: async (): Promise<{
+      order_id: Identifier;
+      deal_id: Identifier;
+      shop: ProductionShop;
+      sequence: number;
+      stage: ProductionStage;
+      replayed: boolean;
+    }> => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    addDealMaterial: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    removeDealMaterial: async () => {
       throw new DealCommandError("not_available_in_demo");
     },
     transitionOrder: async (): Promise<OrderTransitionResult> => {

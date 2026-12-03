@@ -5,6 +5,7 @@ import {
   InfiniteListBase,
   ShowBase,
   useDataProvider,
+  useGetIdentity,
   useLocaleState,
   useNotify,
   useRecordContext,
@@ -23,6 +24,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 
 import { CompanyAvatar } from "../companies/CompanyAvatar";
+import { hasDesignerRole, hasSalesRole } from "../providers/commons/canAccess";
 import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
 import { getDateFnsLocale } from "../misc/RelativeDate";
 import { DealNotificationBanner } from "../notifications/DealNotificationBanner";
@@ -35,8 +37,9 @@ import { getReplyStatus } from "./boardUtils";
 import { ContactList } from "./ContactList";
 import { DealHistory } from "./DealHistory";
 import { DealIntake } from "./DealIntake";
-import { DealOrderBlock } from "./DealOrderBlock";
 import { DealPayments } from "./DealPayments";
+import { DealMaterials } from "../workshops/DealMaterials";
+import { DealWorkshops } from "../workshops/DealWorkshops";
 import {
   findDealLabel,
   formatDealCategories,
@@ -72,18 +75,23 @@ const DealShowContent = () => {
   const ownerName = useGetSalesName(record?.sales_id ?? undefined, {
     enabled: record?.sales_id != null,
   });
+  const { identity } = useGetIdentity();
   if (!record) return null;
+  // The sales people work with the whole deal; the designer reads the deal and adds files to it
+  const canSell = hasSalesRole(identity?.roles);
+  const canSeeWorkshops = canSell;
+  const canEditMaterials = canSell || hasDesignerRole(identity?.roles);
   const closingDate = record.expected_closing_date;
   const reply = getReplyStatus(record);
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         <DealNotificationBanner dealId={record.id} />
         {record.archived_at ? <ArchivedTitle /> : null}
-        <div className="flex-1">
-          <div className="flex justify-between items-start mb-8">
-            <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-4">
               <ReferenceField
                 source="company_id"
                 reference="companies"
@@ -93,7 +101,9 @@ const DealShowContent = () => {
               </ReferenceField>
               <h2 className="text-xl font-semibold">{record.name}</h2>
             </div>
-            <div className={`flex gap-2 ${record.archived_at ? "" : "pr-12"}`}>
+            <div
+              className={`flex flex-wrap gap-2 ${record.archived_at ? "" : "pr-10"}`}
+            >
               {record.archived_at ? (
                 <>
                   <UnarchiveButton record={record} />
@@ -108,8 +118,8 @@ const DealShowContent = () => {
             </div>
           </div>
 
-          <div className="flex gap-8 m-4">
-            <div className="flex flex-col mr-10">
+          <div className="m-4 flex flex-wrap gap-x-8 gap-y-3">
+            <div className="flex flex-col">
               <span className="text-xs text-muted-foreground tracking-wide">
                 {translate("resources.deals.fields.expected_closing_date")}
               </span>
@@ -129,7 +139,7 @@ const DealShowContent = () => {
               </div>
             </div>
 
-            <div className="flex flex-col mr-10">
+            <div className="flex flex-col">
               <span className="text-xs text-muted-foreground tracking-wide">
                 {translate("resources.deals.fields.amount")}
               </span>
@@ -145,7 +155,7 @@ const DealShowContent = () => {
             </div>
 
             {!!record.categories?.length && (
-              <div className="flex flex-col mr-10">
+              <div className="flex flex-col">
                 <span className="text-xs text-muted-foreground tracking-wide">
                   {translate("resources.deals.fields.categories")}
                 </span>
@@ -155,7 +165,7 @@ const DealShowContent = () => {
               </div>
             )}
 
-            <div className="flex flex-col mr-10">
+            <div className="flex flex-col">
               <span className="text-xs text-muted-foreground tracking-wide">
                 {translate("resources.deals.fields.stage")}
               </span>
@@ -235,12 +245,23 @@ const DealShowContent = () => {
             )}
           </div>
 
-          <div className="m-4 empty:hidden">
-            <DealOrderBlock dealId={record.id} />
+          {canSeeWorkshops && (
+            <div className="m-4">
+              <DealWorkshops deal={record} canSend={canSell} />
+            </div>
+          )}
+
+          <div
+            data-direction="files"
+            className="m-4 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
+          >
+            <DealMaterials dealId={record.id} canEdit={canEditMaterials} />
           </div>
 
-          <div className="m-4">
-            <Separator className="mb-4" />
+          <div
+            data-direction="payment"
+            className="m-4 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
+          >
             <DealPayments dealId={record.id} />
           </div>
 

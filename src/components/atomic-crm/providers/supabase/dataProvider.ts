@@ -15,6 +15,8 @@ import type {
   FinanceSummary,
   ManualDealData,
   NotificationEvent,
+  ProductionShop,
+  ProductionStage,
   StaffRole,
   UploadedOrderFile,
   RAFile,
@@ -29,15 +31,16 @@ import { ATTACHMENTS_BUCKET } from "../commons/attachments";
 import {
   DealCommandError,
   newRequestKey,
+  type AddDealMaterialParams,
   type AssignDealParams,
   type CallResultParams,
   type FinanceSummaryArgs,
-  type HandoffParams,
   type OrderTransitionResult,
   type PaymentParams,
   type SaveLeadPartnerParams,
   type SaveLeadSourceParams,
   type SavedLeadPartner,
+  type SendToWorkshopParams,
   type SetDealSourceParams,
   type TransitionDealParams,
   type TransitionOrderParams,
@@ -336,26 +339,54 @@ const getDataProviderWithCustomMethods = () => {
         p_position: position,
       });
     },
-    async handoffDeal({
+    async sendToWorkshop({
       dealId,
-      expectedVersion,
+      shop,
       productName,
       instructions,
       dueDate,
+      oneCNumber,
       files,
       links,
+      paymentDueAt,
+      reorder,
       requestKey = newRequestKey(),
-    }: HandoffParams) {
-      return callDealCommand("handoff_deal_to_production", {
+    }: SendToWorkshopParams) {
+      return callCommand<{
+        order_id: Identifier;
+        deal_id: Identifier;
+        shop: ProductionShop;
+        sequence: number;
+        stage: ProductionStage;
+        replayed: boolean;
+      }>("send_to_workshop", {
         p_deal_id: dealId,
-        p_expected_version: expectedVersion,
+        p_shop: shop,
         p_product_name: productName,
         p_instructions: instructions ?? null,
         p_due_date: dueDate || null,
+        p_one_c_number: oneCNumber || null,
         p_files: files,
         p_links: links,
+        p_payment_due_at: paymentDueAt ?? null,
+        p_reorder: reorder ?? false,
         p_request_key: requestKey,
       });
+    },
+    async addDealMaterial(params: AddDealMaterialParams) {
+      return callCommand("add_deal_material", {
+        p_deal_id: params.dealId,
+        p_kind: params.kind,
+        p_url: params.kind === "link" ? params.url : null,
+        p_label: params.kind === "link" ? params.label || null : null,
+        p_path: params.kind === "file" ? params.file.path : null,
+        p_name: params.kind === "file" ? params.file.name : null,
+        p_size: params.kind === "file" ? params.file.size : null,
+        p_mime_type: params.kind === "file" ? params.file.type : null,
+      });
+    },
+    async removeDealMaterial(id: Identifier) {
+      return callCommand("remove_deal_material", { p_id: id });
     },
     async transitionOrder({
       orderId,

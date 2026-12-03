@@ -188,6 +188,52 @@ body {
   font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Directions of the work. One soft pastel tone for each direction, the same family on the board, the
+   cards, the blocks of the deal and the badges, so that the information is told apart by color first.
+   The tone comes from the hue --dir-h; the dark theme gets its own lightness. */
+[data-direction] {
+  --dir-bg: oklch(0.968 0.02 var(--dir-h, 250));
+  --dir-border: oklch(0.89 0.045 var(--dir-h, 250));
+  --dir-ink: oklch(0.42 0.09 var(--dir-h, 250));
+  --dir-accent: oklch(0.76 0.1 var(--dir-h, 250));
+}
+.dark [data-direction] {
+  --dir-bg: oklch(0.26 0.03 var(--dir-h, 250));
+  --dir-border: oklch(0.38 0.05 var(--dir-h, 250));
+  --dir-ink: oklch(0.88 0.06 var(--dir-h, 250));
+  --dir-accent: oklch(0.62 0.1 var(--dir-h, 250));
+}
+[data-direction="sales"] {
+  --dir-h: 245;
+}
+[data-direction="design"] {
+  --dir-h: 305;
+}
+[data-direction="typography"] {
+  --dir-h: 165;
+}
+[data-direction="wide-format"] {
+  --dir-h: 65;
+}
+[data-direction="signs"] {
+  --dir-h: 10;
+}
+[data-direction="installation"] {
+  --dir-h: 205;
+}
+[data-direction="completion"] {
+  --dir-h: 140;
+}
+[data-direction="lost"] {
+  --dir-h: 25;
+}
+[data-direction="payment"] {
+  --dir-h: 150;
+}
+[data-direction="files"] {
+  --dir-h: 260;
+}
+
 /* The mobile pull-to-refresh (see layout/PullToRefresh.tsx) owns the overscroll
    gesture: without this, Chrome for Android runs its own pull-to-refresh — a full
    page reload — on top of ours, and iOS rubber-bands the page under the indicator.

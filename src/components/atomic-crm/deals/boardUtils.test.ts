@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  canHandoff,
   describeCommandError,
   getNeighborId,
   getReplyStatus,
@@ -84,24 +83,6 @@ describe("planMove", () => {
       kind: "blocked",
       reason: "won_requires_ready_order",
     });
-  });
-
-  it("allows the handoff once, from the order stage on, whatever the design stage", () => {
-    for (const stage of [
-      "order",
-      "design-task",
-      "design-ready",
-      "approval",
-      "approved",
-      "contract-signed",
-    ]) {
-      expect(canHandoff({ stage })).toBe(true);
-    }
-    expect(canHandoff({ stage: "processing" })).toBe(false);
-    expect(canHandoff({ stage: "lost" })).toBe(false);
-    expect(
-      canHandoff({ stage: "order", sent_to_production_at: "2026-11-24" }),
-    ).toBe(false);
   });
 
   it("never lets a deal enter a stage of the old pipeline", () => {

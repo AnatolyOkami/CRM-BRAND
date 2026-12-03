@@ -150,9 +150,10 @@ select
     coalesce(p.paid, 0)::bigint as paid,
     -- unknown price: no balance
     case when d.amount is null then null else d.amount - coalesce(p.paid, 0) end::bigint as balance,
-    o.id as order_id,
-    o.stage as order_stage,
-    o.due_date as order_due_date
+    case when o.total = 0 then null when o.ready = o.total then 'ready' else 'in-progress' end as order_stage,
+    o.total as orders_total,
+    o.ready as orders_ready,
+    o.due as order_due_date
 from public.deals d
     left join public.companies co on co.id = d.company_id
     left join public.contacts c on c.id = d.contact_ids[1]
@@ -161,4 +162,9 @@ from public.deals d
         from public.deal_payments dp
         where dp.deal_id = d.id
     ) p on true
-    left join public.production_orders o on o.deal_id = d.id;
+    -- the tasks of the workshops of one deal count once: they never multiply the deal in the reports
+    left join lateral (
+        select count(*)::int as total, (count(*) filter (where po.stage = 'ready'))::int as ready, min(po.due_date) as due
+        from public.production_orders po
+        where po.deal_id = d.id
+    ) o on true;

@@ -147,11 +147,21 @@ export type Deal = {
   utm?: Record<string, string> | null;
 } & Pick<RaRecord, "id">;
 
-export type ProductionStage = "accepted" | "in-progress" | "ready";
+export type ProductionStage = "in-progress" | "ready";
 
-/** An order of the workshop, one per deal. It holds no price and no contact of the customer. */
+/** The workshops: each deal can be sent to any of them. */
+export type ProductionShop = "typography" | "wide-format" | "signs";
+
+/**
+ * A task of a workshop: a copy of the deal card for one workshop, with its own materials.
+ * It holds no price and no contact of the customer.
+ */
 export type ProductionOrder = {
   deal_id: Identifier;
+  shop: ProductionShop;
+  /** 1 for the first task of the deal in the workshop, 2 and more for the re-orders */
+  sequence: number;
+  one_c_number: string | null;
   stage: ProductionStage;
   product_name: string;
   instructions: string | null;
@@ -178,7 +188,21 @@ export type OrderMaterial = {
   mime_type: string | null;
 } & Pick<RaRecord, "id">;
 
-/** A file already uploaded to the private bucket, ready to be attached to a handoff. */
+/** A file or a link of the deal itself, added at any stage of the pipeline. */
+export type DealMaterial = {
+  deal_id: Identifier;
+  kind: "file" | "link";
+  label: string | null;
+  url: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  mime_type: string | null;
+  created_by: Identifier | null;
+  created_at: string;
+} & Pick<RaRecord, "id">;
+
+/** A file already uploaded to the private bucket, ready to be attached to a sending. */
 export type UploadedOrderFile = {
   path: string;
   name: string;
@@ -196,6 +220,7 @@ export type NotificationEvent = {
   ready_cycle: number;
   payload: {
     order_number: number;
+    shop?: ProductionShop;
     customer_name: string;
     product_name: string;
   };
@@ -251,7 +276,9 @@ export type DealStageHistory = {
     | "released"
     | "call"
     | "source"
-    | "handoff";
+    | "handoff"
+    | "payment_due"
+    | "material";
   from_stage: string | null;
   to_stage: string | null;
   from_sales_id: Identifier | null;
@@ -432,7 +459,9 @@ export type DealFinanceRow = {
   paid: number;
   // null while the amount of the deal is unknown, negative for an overpayment
   balance: number | null;
-  order_id: Identifier | null;
+  // The tasks of the workshops of the deal: the deal counts once however many tasks it has
+  orders_total: number | null;
+  orders_ready: number | null;
   order_stage: ProductionStage | null;
   order_due_date: string | null;
 } & Pick<RaRecord, "id">;
