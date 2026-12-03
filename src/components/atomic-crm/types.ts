@@ -149,6 +149,10 @@ export type Deal = {
   install_when?: string | null;
   install_contact_name?: string | null;
   install_contact_phone?: string | null;
+  /** null means "to plan" */
+  install_status?: InstallStatus | null;
+  installer_id?: Identifier | null;
+  install_planned_at?: string | null;
   // Leads that came through a partner link or the website
   partner_id?: Identifier | null;
   utm?: Record<string, string> | null;
@@ -180,9 +184,69 @@ export type ProductionOrder = {
   ready_cycle: number;
   ready_at: string | null;
   ready_by: Identifier | null;
+  /** The employee of the workshop who does the task */
+  assignee_id?: Identifier | null;
+  /** How many notes were written on the task */
+  notes_count?: number;
   created_at: string;
   updated_at: string;
 } & Pick<RaRecord, "id">;
+
+/** A note of a workshop on its task: a text and files, optionally for the installer. */
+export type OrderNote = {
+  order_id: Identifier;
+  author_id: Identifier | null;
+  body: string;
+  for_installer: boolean;
+  files: NoteFile[];
+  created_at: string;
+} & Pick<RaRecord, "id">;
+
+export type NoteFile = {
+  path: string;
+  name: string;
+  size?: number | null;
+  type?: string | null;
+};
+
+export type InstallStatus = "to-plan" | "planned" | "done";
+
+/** A person of the company with the working roles: the names of the dropdowns. */
+export type StaffMember = {
+  id: Identifier;
+  first_name: string;
+  last_name: string;
+  roles: StaffRole[];
+};
+
+/** A job of the installers: a deal that went to the workshops, with what is ready. */
+export type InstallJob = {
+  deal_id: Identifier;
+  name: string;
+  install_status: InstallStatus;
+  install_address: string | null;
+  install_when: string | null;
+  install_contact_name: string | null;
+  install_contact_phone: string | null;
+  installer_id: Identifier | null;
+  installer_name: string | null;
+  planned_at: string | null;
+  orders: {
+    id: Identifier;
+    shop: ProductionShop;
+    stage: ProductionStage;
+    product_name: string;
+  }[];
+  notes: {
+    id: Identifier;
+    order_id: Identifier;
+    shop: ProductionShop;
+    body: string;
+    files: NoteFile[];
+    author: string | null;
+    created_at: string;
+  }[];
+};
 
 export type OrderMaterial = {
   order_id: Identifier;

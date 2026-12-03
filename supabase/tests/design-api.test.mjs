@@ -101,16 +101,21 @@ describe("the design stages", () => {
     );
   });
 
-  it("keeps the designer out of every other stage and out of the deals of other stages", async () => {
+  it("keeps the designer out of the sales stages and out of the deals of other stages", async () => {
     const deal = await dealAt("limits", "design-task");
-    for (const to of ["order", "processing", "lost", "won", "opportunity"]) {
+    for (const to of ["processing", "lost", "won", "opportunity"]) {
       const res = await move(users.nobody.token, deal, to, { p_reason: "x" });
       assert.equal(res.status, 403, to);
     }
-    const sales = await dealAt("in sales", "order");
-    const tooFar = await move(users.nobody.token, sales, "design-task");
+    // a deal that is still in the sales work (processing) is not the designer's
+    const early = await rpc(users.m1.token, "create_manual_deal", {
+      p_name: `early ${RUN}`,
+      p_new_contact: { first_name: "early" },
+    });
+    assert.equal(early.status, 200, JSON.stringify(early.body));
+    const tooFar = await move(users.nobody.token, early.body, "design-task");
     assert.ok([403, 404].includes(tooFar.status), `${tooFar.status}`);
-    assert.equal((await getDeal(sales.deal_id)).stage, "order");
+    assert.equal((await getDeal(early.body.deal_id)).stage, "processing");
     for (const command of [
       "claim_deal",
       "assign_deal",
@@ -344,20 +349,7 @@ describe("the sending to a workshop by a designer", () => {
       p_payment_due_at: new Date(Date.now() + 86400_000).toISOString(),
     });
 
-  it("is refused to a designer without the permission, by the server too", async () => {
-    const deal = await dealAt("no permission", "approved");
-    const res = await send(users.nobody.token, deal.deal_id);
-    assert.equal(res.status, 403);
-    const orders = await rest(
-      SECRET,
-      "GET",
-      `/rest/v1/production_orders?deal_id=eq.${deal.deal_id}`,
-    );
-    assert.deepEqual(orders.body, []);
-  });
-
-  it("is allowed to a designer who was given the permission, for the deals of the design stages only", async () => {
-    await setRoles("nobody", ["designer", "designer_sender"]);
+  it("is allowed to every designer, for the deals of the design stages only", async () => {
     const design = await dealAt("permitted", "approved");
     const ok = await send(users.nobody.token, design.deal_id);
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
@@ -374,9 +366,9 @@ describe("the sending to a workshop by a designer", () => {
     const sales = await dealAt("permitted sales", "order");
     const tooFar = await send(users.nobody.token, sales.deal_id);
     assert.ok([403, 404].includes(tooFar.status), `${tooFar.status}`);
-    // the permission without the role of the designer gives nothing
-    await setRoles("nobody", ["designer_sender"]);
-    const other = await dealAt("permission alone", "approved");
+    // a person who is not a designer gets nothing
+    await setRoles("nobody", []);
+    const other = await dealAt("no role", "approved");
     const alone = await send(users.nobody.token, other.deal_id);
     assert.ok([403, 404].includes(alone.status), `${alone.status}`);
     await setRoles("nobody", ["designer"]);

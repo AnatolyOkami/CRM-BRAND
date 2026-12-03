@@ -164,3 +164,17 @@ export type InstallInfoParams = {
   contactName?: string;
   contactPhone?: string;
 };
+
+export type SetResponsibleParams = {
+  dealId: Identifier;
+  expectedVersion: number;
+  salesId: Identifier;
+  requestKey?: string;
+};
+
+export type AddOrderNoteParams = {
+  orderId: Identifier;
+  body?: string;
+  forInstaller?: boolean;
+  files?: { path: string; name: string; size?: number; type?: string }[];
+};

@@ -45,12 +45,20 @@ fi
 [ "${#TEST_PASSWORD_BASE}" -ge 6 ] || { echo "The base is too short" >&2; exit 1; }
 case "$TEST_PASSWORD_BASE" in *"'"*|*'"'*|*'\\'*) echo "Quotes and backslashes are not allowed" >&2; exit 1;; esac
 
+# Every designer may send to a workshop now: the account that tested the separate permission is switched off
+old="test-designer-send@crm.test"
+old_uid="$(psql_run -t -A -c "select user_id from public.sales where email = '$old';")"
+if [ -n "$old_uid" ]; then
+  psql_run -c "update public.sales set disabled = true where email = '$old';"
+  set_ban "$old_uid" "876000h"
+  echo "$old: switched off (not needed any more)"
+fi
+
 # login | first name | last name | roles (comma separated)
 ACCOUNTS=(
   "test-manager|Менеджер|Тестовый|manager"
   "test-office|Руководитель|Тестовый|office_head"
   "test-designer|Дизайнер|Тестовый|designer"
-  "test-designer-send|Дизайнер-отправитель|Тестовый|designer,designer_sender"
   "test-typography|Типография|Тестовый|shop_typography"
   "test-wide|Широкоформатная|Тестовый|shop_wide_format"
   "test-signs|Вывески|Тестовый|shop_signs"
@@ -87,8 +95,11 @@ for line in "${ACCOUNTS[@]}"; do
   for role in "${list[@]}"; do role_values+="('$role'),"; done
   role_values="${role_values%,}"
   set_ban "$(psql_run -t -A -c "select user_id from public.sales where email = '$email';")" "none"
+  # the office head manages the people of the company, which the server knows as the administrator flag
+  is_admin=false
+  case ",$roles," in *,office_head,*) is_admin=true;; esac
   psql_run -c "
-    update public.sales set disabled = false where email = '$email';
+    update public.sales set disabled = false, administrator = $is_admin where email = '$email';
     delete from public.staff_roles where sales_id = (select id from public.sales where email = '$email');
     insert into public.staff_roles (sales_id, role)
       select s.id, r.role from public.sales s, (values $role_values) as r(role) where s.email = '$email';"

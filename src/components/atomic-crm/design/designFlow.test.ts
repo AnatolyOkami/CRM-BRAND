@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getDesignSteps,
+  getMoveTargets,
   isDesignStage,
   missingInstallFields,
   summarizeParts,
@@ -93,5 +94,45 @@ describe("missingInstallFields", () => {
         install_contact_phone: "d",
       }),
     ).toEqual([]);
+  });
+});
+
+describe("getMoveTargets", () => {
+  it("lets the sales people choose any work stage but the current one", () => {
+    const targets = getMoveTargets("order", {
+      canSell: true,
+      canDesign: false,
+    });
+
+    expect(targets).toContain("processing");
+    expect(targets).toContain("approved");
+    expect(targets).not.toContain("order");
+    expect(targets).not.toContain("won");
+    expect(targets).not.toContain("lost");
+  });
+
+  it("limits a designer to the design stages", () => {
+    const targets = getMoveTargets("design-ready", {
+      canSell: false,
+      canDesign: true,
+    });
+
+    expect(targets).toEqual([
+      "design-task",
+      "design-in-progress",
+      "approval",
+      "approved",
+    ]);
+    expect(
+      getMoveTargets("order", { canSell: false, canDesign: true }),
+    ).toEqual([]);
+  });
+
+  it("offers nothing for a finished or an unworked deal", () => {
+    for (const stage of ["won", "lost", "opportunity"]) {
+      expect(
+        getMoveTargets(stage, { canSell: true, canDesign: false }),
+      ).toEqual([]);
+    }
   });
 });

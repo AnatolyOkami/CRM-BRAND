@@ -62,16 +62,18 @@ export const hasDesignerRole = (roles?: WorkingRole[]) =>
   roles == null || holds(roles, "designer");
 
 /**
- * Who sends a part of a deal to a workshop: the sales people, and a designer who was given the
- * permission. The server checks the same rule.
+ * Who sends a part of a deal to a workshop: the sales people and every designer. The server
+ * checks the same rule.
  */
 export const canDispatch = (roles?: WorkingRole[]) =>
-  roles == null ||
-  hasSalesRole(roles) ||
-  (holds(roles, "designer") && holds(roles, "designer_sender"));
+  roles == null || hasSalesRole(roles) || holds(roles, "designer");
 
 export const hasInstallerRole = (roles?: WorkingRole[]) =>
   roles == null || holds(roles, "installer");
+
+/** Who sees the installation board: the sales people and the installers. */
+export const canSeeInstallation = (roles?: WorkingRole[]) =>
+  roles == null || hasSalesRole(roles) || hasInstallerRole(roles);
 
 /** The office head and the owner: all deals and orders, the sources, the partners. */
 export const isSalesHead = (roles?: WorkingRole[]) =>
@@ -98,6 +100,17 @@ export const canAccess = <
     params.action === "delete" &&
     ["deals", "contacts", "companies"].includes(params.resource) &&
     roles != null &&
+    !isSalesHead(roles)
+  ) {
+    return false;
+  }
+
+  // The people and the settings of the company belong to the owner and the office head only; an
+  // administrator who has no working role yet (the setup of a new company) keeps them
+  if (
+    ["sales", "configuration"].includes(params.resource) &&
+    roles != null &&
+    roles.length > 0 &&
     !isSalesHead(roles)
   ) {
     return false;

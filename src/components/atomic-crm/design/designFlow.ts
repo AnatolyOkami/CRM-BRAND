@@ -61,6 +61,26 @@ export const getDesignSteps = (
   return who.canSell || who.canDesign ? steps : [];
 };
 
+/**
+ * The stages a person may move the deal to from a dropdown in its card, besides the usual next step. The
+ * sales people choose among the work stages from the processing on; a designer among the design stages.
+ */
+export const getMoveTargets = (
+  stage: string,
+  who: { canSell: boolean; canDesign: boolean },
+): string[] => {
+  const salesStages = ["processing", "order", ...DESIGN_STAGES];
+  if (who.canSell) {
+    return salesStages.includes(stage)
+      ? salesStages.filter((target) => target !== stage)
+      : [];
+  }
+  if (who.canDesign && isDesignStage(stage)) {
+    return DESIGN_STAGES.filter((target) => target !== stage);
+  }
+  return [];
+};
+
 export interface PartsSummary {
   total: number;
   approved: number;

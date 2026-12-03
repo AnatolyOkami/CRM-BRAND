@@ -443,6 +443,20 @@ export const createDataProvider = ({
     setInstallInfo: async () => {
       throw new DealCommandError("not_available_in_demo");
     },
+    listStaffDirectory: async () => [],
+    setDealResponsible: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    setOrderAssignee: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    addOrderNote: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    listInstallationJobs: async () => [],
+    setInstallStatus: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
     transitionOrder: async (): Promise<OrderTransitionResult> => {
       throw new DealCommandError("not_available_in_demo");
     },

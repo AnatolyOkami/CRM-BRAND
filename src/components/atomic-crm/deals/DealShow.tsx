@@ -45,6 +45,7 @@ import { DealPayments } from "./DealPayments";
 import { PaymentReminder } from "./PaymentReminder";
 import { DealMaterials } from "../workshops/DealMaterials";
 import { DealParts } from "../design/DealParts";
+import { DealResponsible } from "./DealResponsible";
 import { DesignActions } from "../design/DesignActions";
 import { InstallInfoBlock } from "../design/InstallInfoBlock";
 import { DealWorkshops } from "../workshops/DealWorkshops";
@@ -198,13 +199,14 @@ const DealShowContent = () => {
                 timeZone,
               )}
             />
-            <DealFact
-              label={translate("resources.deals.fields.sales_id")}
-              value={
+            <DealResponsible
+              deal={record}
+              fallbackName={
                 record.sales_id == null
                   ? translate("crm.board.nobody")
                   : ownerName
               }
+              canEdit={canSell || canDesign}
             />
             <DealFact
               label={translate("resources.deals.fields.first_response_due_at")}

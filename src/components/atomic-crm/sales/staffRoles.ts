@@ -5,7 +5,6 @@ export const STAFF_ROLES: StaffRole[] = [
   "office_head",
   "manager",
   "designer",
-  "designer_sender",
   "shop_typography",
   "shop_wide_format",
   "shop_signs",

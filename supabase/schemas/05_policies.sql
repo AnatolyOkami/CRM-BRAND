@@ -179,3 +179,10 @@ alter table public.deal_parts enable row level security;
 create policy "Deal parts follow deal visibility" on public.deal_parts for select to authenticated using (
     exists (select 1 from public.deals d where d.id = deal_parts.deal_id)
 );
+
+-- Notes of the workshops: the sales people and the workshop of the task read them, the installer reads the ones meant for the installer
+alter table public.production_order_notes enable row level security;
+create policy "Order notes follow the workshop" on public.production_order_notes for select to authenticated using (
+    (select private.is_sales_staff())
+    or exists (select 1 from public.production_orders o where o.id = production_order_notes.order_id and (select private.has_shop_role(o.shop)))
+);

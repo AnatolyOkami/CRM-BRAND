@@ -738,6 +738,9 @@ begin
      or new.install_when is distinct from old.install_when
      or new.install_contact_name is distinct from old.install_contact_name
      or new.install_contact_phone is distinct from old.install_contact_phone
+     or new.install_status is distinct from old.install_status
+     or new.installer_id is distinct from old.installer_id
+     or new.install_planned_at is distinct from old.install_planned_at
      or new.partner_id is distinct from old.partner_id
      or new.intake_key is distinct from old.intake_key
      or new.utm is distinct from old.utm
@@ -825,7 +828,7 @@ begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  -- A designer moves a deal only inside the design stages; the sales people move it anywhere
+  -- A designer moves a deal inside the design stages and between them and the order; the sales people move it anywhere
   v_designer := not private.is_sales_staff() and private.is_designer();
   if not (private.is_sales_staff() or v_designer) then
     raise exception 'forbidden' using errcode = 'PT403';
@@ -846,7 +849,7 @@ begin
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
-  if v_designer and not (v_deal.stage = any (v_design) and p_to_stage = any (v_design)) then
+  if v_designer and not ((v_deal.stage = any (v_design) or v_deal.stage = 'order') and (p_to_stage = any (v_design) or p_to_stage = 'order')) then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
   -- Every manager works with the deals of colleagues: moving a deal never changes its owner
@@ -1128,6 +1131,15 @@ begin
   insert into public.staff_roles (sales_id, role)
   select p_sales_id, r from unnest(coalesce(p_roles, '{}'::text[])) r
   on conflict do nothing;
+
+  -- The owner and the office head manage the people of the company, which the server knows as the administrator flag.
+  -- The flag is taken away from somebody who holds neither role, unless that would leave the company without an administrator.
+  if 'owner' = any (coalesce(p_roles, '{}'::text[])) or 'office_head' = any (coalesce(p_roles, '{}'::text[])) then
+    update public.sales set administrator = true where id = p_sales_id and not administrator;
+  elsif exists (select 1 from public.sales a where a.administrator and a.id <> p_sales_id and not a.disabled)
+        and private.current_sales_id() is distinct from p_sales_id then
+    update public.sales set administrator = false where id = p_sales_id and administrator;
+  end if;
 end;
 $$;
 
@@ -1200,7 +1212,11 @@ begin
         updated_at = now(),
         ready_cycle = case when p_to_stage = 'ready' then ready_cycle + 1 else ready_cycle end,
         ready_at = case when p_to_stage = 'ready' then now() else ready_at end,
-        ready_by = case when p_to_stage = 'ready' then v_me else ready_by end
+        ready_by = case when p_to_stage = 'ready' then v_me else ready_by end,
+        -- an employee of the workshop who moves a task nobody has taken becomes its assignee
+        assignee_id = coalesce(assignee_id, case when exists (
+          select 1 from public.staff_roles r where r.sales_id = v_me and r.role = 'shop_' || replace(v_order.shop, '-', '_')
+        ) then v_me end)
     where id = p_order_id
     returning * into v_order;
 
@@ -1728,6 +1744,7 @@ declare
   v_customer text;
   v_seq integer;
   v_label text;
+  v_assignee bigint;
 begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
@@ -1805,10 +1822,16 @@ begin
     left join public.companies co on co.id = v_deal.company_id
     left join public.contacts c on c.id = v_deal.contact_ids[1];
 
-  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by)
+  -- The person who works in that workshop is put on the task; when several people work there, the one who takes it
+  -- (or the manager from the card) becomes the assignee
+  select case when count(*) = 1 then min(r.sales_id) end into v_assignee
+  from public.staff_roles r join public.sales s on s.id = r.sales_id
+  where r.role = 'shop_' || replace(p_shop, '-', '_') and not s.disabled;
+
+  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by, assignee_id)
   values (p_deal_id, p_shop, v_seq, v_name, v_instructions, p_due_date,
           case when p_shop = 'typography' then v_one_c end, coalesce(v_customer, ''),
-          jsonb_array_length(v_files), jsonb_array_length(v_links), v_me)
+          jsonb_array_length(v_files), jsonb_array_length(v_links), v_me, v_assignee)
   returning * into v_order;
 
   insert into public.production_order_materials (order_id, kind, file_path, file_name, file_size, mime_type)
@@ -1913,13 +1936,13 @@ begin
 end;
 $$;
 
--- Who may send a part of a deal to a workshop: the sales people, and a designer who was given the permission
--- (the role "designer_sender") for the deals of the design stages
+-- Who may send a part of a deal to a workshop: the sales people and every designer (a designer only for the
+-- deals of the design stages)
 CREATE OR REPLACE FUNCTION "private"."can_dispatch"() RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
-  select private.is_sales_staff() or (private.is_designer() and private.has_role('designer_sender'))
+  select private.is_sales_staff() or private.is_designer()
 $$;
 
 -- Parts of an order that are approved apart from each other: the card shows the marks, an approved part may go on
@@ -2095,5 +2118,310 @@ begin
   end if;
   perform private.apply_payment_reminder(p_deal_id, p_due_at, v_me);
   return jsonb_build_object('deal_id', p_deal_id);
+end;
+$$;
+
+--
+-- Responsible people, workshop assignees, workshop notes and the installation board
+--
+
+-- The people of the company with their working roles: a name list for the dropdowns. Nobody else reads staff_roles.
+CREATE OR REPLACE FUNCTION "public"."list_staff_directory"() RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if (select auth.uid()) is null or private.current_sales_id() is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not exists (
+    select 1 from public.staff_roles r where r.sales_id = private.current_sales_id()
+  ) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', s.id, 'first_name', s.first_name, 'last_name', s.last_name,
+      'roles', (select coalesce(jsonb_agg(r.role order by r.role), '[]'::jsonb) from public.staff_roles r where r.sales_id = s.id)
+    ) order by s.first_name, s.last_name, s.id)
+    from public.sales s
+    where not s.disabled and exists (select 1 from public.staff_roles r where r.sales_id = s.id)
+  ), '[]'::jsonb);
+end;
+$$;
+
+-- Puts another person on the deal as its responsible: a manager, a designer, the office head or the owner
+CREATE OR REPLACE FUNCTION "public"."set_deal_responsible"("p_deal_id" bigint, "p_expected_version" integer, "p_sales_id" bigint, "p_request_key" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_res jsonb;
+  v_task_id bigint;
+  v_sales_role boolean;
+begin
+  if v_uid is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not (private.is_sales_staff() or private.is_designer()) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+
+  v_res := private.command_replay(v_uid, p_request_key, 'set_deal_responsible');
+  if v_res is not null then
+    return v_res;
+  end if;
+
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if p_expected_version is null or v_deal.version <> p_expected_version then
+    raise exception 'deal_version_conflict' using errcode = 'PT409';
+  end if;
+  if v_deal.stage in ('won', 'lost') then
+    raise exception 'deal_closed' using errcode = 'PT422';
+  end if;
+  -- a designer works only with the deals of the design stages
+  if not private.is_sales_staff()
+     and v_deal.stage not in ('order', 'design-task', 'design-in-progress', 'design-ready', 'approval', 'approved') then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if not exists (
+    select 1 from public.sales s join public.staff_roles r on r.sales_id = s.id
+    where s.id = p_sales_id and not s.disabled and r.role in ('manager', 'office_head', 'designer', 'owner')
+  ) then
+    raise exception 'invalid_assignee' using errcode = 'PT422';
+  end if;
+  v_sales_role := exists (
+    select 1 from public.staff_roles r where r.sales_id = p_sales_id and r.role in ('manager', 'office_head', 'owner')
+  );
+
+  if v_deal.stage = 'opportunity' then
+    -- a deal of the shared queue is taken by a person of sales: the first contact is theirs
+    if not v_sales_role then
+      raise exception 'invalid_assignee' using errcode = 'PT422';
+    end if;
+    v_task_id := private.apply_claim(p_deal_id, p_sales_id, v_me, 'assigned');
+  elsif v_deal.sales_id is distinct from p_sales_id then
+    update public.deals set sales_id = p_sales_id, updated_at = now() where id = p_deal_id;
+    update public.tasks t set sales_id = p_sales_id
+      where t.deal_id = p_deal_id and t.type = 'first-contact' and t.done_date is null;
+    perform private.log_deal_event(p_deal_id, 'assigned', v_deal.stage, v_deal.stage, v_deal.sales_id, p_sales_id, v_me, null);
+  end if;
+
+  select * into v_deal from public.deals where id = p_deal_id;
+  return private.command_store(v_uid, p_request_key, 'set_deal_responsible', p_deal_id, jsonb_build_object(
+    'deal_id', v_deal.id, 'version', v_deal.version, 'stage', v_deal.stage, 'sales_id', v_deal.sales_id,
+    'task_id', v_task_id, 'replayed', false));
+end;
+$$;
+
+-- Puts an employee of the workshop on a task (or removes the assignee)
+CREATE OR REPLACE FUNCTION "public"."set_order_assignee"("p_order_id" bigint, "p_sales_id" bigint) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_order public.production_orders%rowtype;
+begin
+  if (select auth.uid()) is null or private.current_sales_id() is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_order from public.production_orders where id = p_order_id for update;
+  if not found then
+    raise exception 'order_not_found' using errcode = 'PT404';
+  end if;
+  if not (private.is_sales_staff() or private.has_shop_role(v_order.shop)) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_sales_id is not null and not exists (
+    select 1 from public.sales s join public.staff_roles r on r.sales_id = s.id
+    where s.id = p_sales_id and not s.disabled and r.role = 'shop_' || replace(v_order.shop, '-', '_')
+  ) then
+    raise exception 'invalid_assignee' using errcode = 'PT422';
+  end if;
+  update public.production_orders set assignee_id = p_sales_id, updated_at = now() where id = p_order_id;
+  return jsonb_build_object('order_id', p_order_id, 'assignee_id', p_sales_id);
+end;
+$$;
+
+-- A note of a workshop on its task: a text and files, optionally a message for the installer
+CREATE OR REPLACE FUNCTION "public"."add_order_note"("p_order_id" bigint, "p_body" "text" DEFAULT NULL::"text", "p_for_installer" boolean DEFAULT false, "p_files" "jsonb" DEFAULT '[]'::"jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_order public.production_orders%rowtype;
+  v_body text := btrim(coalesce(p_body, ''));
+  v_files jsonb := coalesce(p_files, '[]'::jsonb);
+  v_item jsonb;
+  v_path text;
+  v_note public.production_order_notes%rowtype;
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_order from public.production_orders where id = p_order_id;
+  if not found then
+    raise exception 'order_not_found' using errcode = 'PT404';
+  end if;
+  if not (private.is_sales_staff() or private.has_shop_role(v_order.shop)) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if jsonb_typeof(v_files) <> 'array' or jsonb_array_length(v_files) > 10 then
+    raise exception 'invalid_materials' using errcode = 'PT422';
+  end if;
+  if length(v_body) > 2000 then
+    raise exception 'text_too_long' using errcode = 'PT422';
+  end if;
+  if v_body = '' and jsonb_array_length(v_files) = 0 then
+    raise exception 'note_empty' using errcode = 'PT422';
+  end if;
+  for v_item in select * from jsonb_array_elements(v_files) loop
+    v_path := coalesce(v_item ->> 'path', '');
+    if private.order_file_deal_id(v_path) is distinct from v_order.deal_id
+       or not exists (select 1 from storage.objects so where so.bucket_id = 'order-files' and so.name = v_path) then
+      raise exception 'invalid_file' using errcode = 'PT422';
+    end if;
+  end loop;
+
+  insert into public.production_order_notes (order_id, author_id, body, for_installer, files)
+  values (p_order_id, v_me, v_body, coalesce(p_for_installer, false), v_files)
+  returning * into v_note;
+  -- the counter is for the badge on the card; the version of the task is about its stage and does not move
+  update public.production_orders set notes_count = notes_count + 1 where id = p_order_id;
+  return jsonb_build_object('id', v_note.id, 'order_id', p_order_id);
+end;
+$$;
+
+-- The jobs of the installers: the deals that went to the workshops, with what is ready and what is agreed about
+-- the installation. The installer sees no money and no customer contacts beyond the contact of the site.
+CREATE OR REPLACE FUNCTION "public"."list_installation_jobs"() RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if (select auth.uid()) is null or private.current_sales_id() is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not (private.is_sales_staff() or private.is_installer()) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  return coalesce((
+    select jsonb_agg(job order by sort_key, deal_id)
+    from (
+      select
+        d.id as deal_id,
+        case coalesce(d.install_status, 'to-plan') when 'to-plan' then 1 when 'planned' then 2 else 3 end as sort_key,
+        jsonb_build_object(
+          'deal_id', d.id,
+          'name', d.name,
+          'install_status', coalesce(d.install_status, 'to-plan'),
+          'install_address', d.install_address,
+          'install_when', d.install_when,
+          'install_contact_name', d.install_contact_name,
+          'install_contact_phone', d.install_contact_phone,
+          'installer_id', d.installer_id,
+          'installer_name', nullif(btrim(coalesce(i.first_name, '') || ' ' || coalesce(i.last_name, '')), ''),
+          'planned_at', d.install_planned_at,
+          'orders', (
+            select coalesce(jsonb_agg(jsonb_build_object(
+              'id', o.id, 'shop', o.shop, 'stage', o.stage, 'product_name', o.product_name) order by o.shop, o.sequence), '[]'::jsonb)
+            from public.production_orders o where o.deal_id = d.id
+          ),
+          'notes', (
+            select coalesce(jsonb_agg(jsonb_build_object(
+              'id', n.id, 'order_id', n.order_id, 'shop', o.shop, 'body', n.body, 'files', n.files,
+              'author', nullif(btrim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), ''),
+              'created_at', n.created_at) order by n.id), '[]'::jsonb)
+            from public.production_order_notes n
+              join public.production_orders o on o.id = n.order_id
+              left join public.sales a on a.id = n.author_id
+            where o.deal_id = d.id and n.for_installer
+          )
+        ) as job
+      from public.deals d
+        left join public.sales i on i.id = d.installer_id
+      where d.archived_at is null
+        and d.stage <> 'lost'
+        and exists (select 1 from public.production_orders o where o.deal_id = d.id)
+        and (d.install_status is distinct from 'done' or d.updated_at > now() - interval '14 days')
+    ) jobs
+  ), '[]'::jsonb);
+end;
+$$;
+
+-- An installer takes a job (needs something ready), finishes it or gives it back; the sales people may do it all
+CREATE OR REPLACE FUNCTION "public"."set_install_status"("p_deal_id" bigint, "p_status" "text", "p_planned_at" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_sales boolean := private.is_sales_staff();
+  v_current text;
+begin
+  if (select auth.uid()) is null or v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not (v_sales or private.is_installer()) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_status is null or p_status not in ('to-plan', 'planned', 'done') then
+    raise exception 'invalid_status' using errcode = 'PT422';
+  end if;
+
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id) then
+    raise exception 'not_in_production' using errcode = 'PT422';
+  end if;
+  v_current := coalesce(v_deal.install_status, 'to-plan');
+  if v_current = p_status then
+    return jsonb_build_object('deal_id', p_deal_id, 'install_status', v_current, 'replayed', true);
+  end if;
+
+  if p_status = 'planned' then
+    if v_current = 'planned' and v_deal.installer_id is distinct from v_me and not v_sales then
+      raise exception 'already_taken' using errcode = 'PT409';
+    end if;
+    if not exists (select 1 from public.production_orders o where o.deal_id = p_deal_id and o.stage = 'ready') then
+      raise exception 'nothing_ready_for_install' using errcode = 'PT422';
+    end if;
+    update public.deals
+      set install_status = 'planned',
+          installer_id = case when private.is_installer() then v_me else installer_id end,
+          install_planned_at = coalesce(p_planned_at, install_planned_at),
+          updated_at = now()
+      where id = p_deal_id;
+  elsif p_status = 'done' then
+    if v_current <> 'planned' then
+      raise exception 'install_not_planned' using errcode = 'PT422';
+    end if;
+    if v_deal.installer_id is distinct from v_me and not v_sales then
+      raise exception 'not_your_job' using errcode = 'PT403';
+    end if;
+    update public.deals set install_status = 'done', updated_at = now() where id = p_deal_id;
+  else
+    -- back to "to plan": the installer who took it or the sales people
+    if v_deal.installer_id is distinct from v_me and not v_sales then
+      raise exception 'not_your_job' using errcode = 'PT403';
+    end if;
+    update public.deals
+      set install_status = 'to-plan', installer_id = null, install_planned_at = null, updated_at = now()
+      where id = p_deal_id;
+  end if;
+
+  perform private.log_deal_event(p_deal_id, 'install_status', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    case p_status when 'planned' then 'Монтаж: взят в работу' when 'done' then 'Монтаж: выполнен' else 'Монтаж: к планированию' end);
+  return jsonb_build_object('deal_id', p_deal_id, 'install_status', p_status, 'replayed', false);
 end;
 $$;

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   canAccess,
+  canDispatch,
+  canSeeInstallation,
   hasDesignerRole,
   hasInstallerRole,
   hasProductionRole,
@@ -93,5 +95,31 @@ describe("canAccess with working roles", () => {
     expect(
       canAccess("user", { resource: "deals", action: "delete" }, roles),
     ).toBe(false);
+  });
+
+  it("lets every designer send to a workshop, but not a workshop or an installer", () => {
+    expect(canDispatch(["designer"])).toBe(true);
+    expect(canDispatch(["manager"])).toBe(true);
+    expect(canDispatch(["shop_signs"])).toBe(false);
+    expect(canDispatch(["installer"])).toBe(false);
+  });
+
+  it("gives the people and the settings to the owner and the office head only, even to an administrator flag", () => {
+    for (const resource of ["sales", "configuration"]) {
+      const params = { resource, action: "list" };
+      expect(canAccess("admin", params, ["shop_wide_format"])).toBe(false);
+      expect(canAccess("admin", params, ["installer"])).toBe(false);
+      expect(canAccess("admin", params, ["manager"])).toBe(false);
+      expect(canAccess("admin", params, ["office_head"])).toBe(true);
+      expect(canAccess("admin", params, ["owner"])).toBe(true);
+      expect(canAccess("user", params, ["office_head"])).toBe(false);
+    }
+  });
+
+  it("shows the installation board to the sales people and the installers", () => {
+    expect(canSeeInstallation(["installer"])).toBe(true);
+    expect(canSeeInstallation(["manager"])).toBe(true);
+    expect(canSeeInstallation(["designer"])).toBe(false);
+    expect(canSeeInstallation(["shop_typography"])).toBe(false);
   });
 });

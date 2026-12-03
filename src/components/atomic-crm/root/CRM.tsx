@@ -22,7 +22,6 @@ import { OAuthConsentPage } from "@/components/supabase/oauth-consent-page";
 
 import companies from "../companies";
 import contacts from "../contacts";
-import { MobileDashboard } from "../dashboard/MobileDashboard";
 import deals from "../deals";
 import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
@@ -33,7 +32,9 @@ import { ChangelogPage } from "../misc/ChangelogPage";
 import { AnalyticsPage } from "../analytics/AnalyticsPage";
 import { LeadIntakePage } from "../leads/LeadIntakePage";
 import { PartnerLeadForm } from "../leads/PartnerLeadForm";
+import { InstallationPage } from "../installation/InstallationPage";
 import { ProductionBoard } from "../production/ProductionBoard";
+import { MobileLanding } from "./MobileLanding";
 import { TasksPage } from "../tasks/TasksPage";
 import { Landing } from "./Landing";
 import {
@@ -274,6 +275,7 @@ const DesktopAdmin = (
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         <Route path={TasksPage.path} element={<TasksPage />} />
         <Route path="/production" element={<ProductionBoard />} />
+        <Route path="/installation" element={<InstallationPage />} />
         <Route path={AnalyticsPage.path} element={<AnalyticsPage />} />
         <Route path={LeadIntakePage.path} element={<LeadIntakePage />} />
       </CustomRoutes>
@@ -329,7 +331,7 @@ const MobileAdmin = (
       <Admin
         queryClient={queryClient}
         layout={props.layout ?? MobileLayout}
-        dashboard={props.dashboard ?? MobileDashboard}
+        dashboard={props.dashboard ?? MobileLanding}
         {...props}
       >
         <CustomRoutes noLayout>
@@ -352,6 +354,8 @@ const MobileAdmin = (
             element={<SettingsPageMobile />}
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+          <Route path="/production" element={<ProductionBoard />} />
+          <Route path="/installation" element={<InstallationPage />} />
           {/* The single board on a phone: a screen, not a registered resource, so the import of deals stays on the desktop */}
           <Route
             path="/deals/*"

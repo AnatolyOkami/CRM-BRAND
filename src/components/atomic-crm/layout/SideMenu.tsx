@@ -3,6 +3,7 @@ import {
   Building2,
   CheckSquare,
   Factory,
+  HardHat,
   Inbox,
   KanbanSquare,
   Settings,
@@ -14,6 +15,7 @@ import type { ComponentType } from "react";
 import { Link, matchPath, useLocation } from "react-router";
 
 import {
+  canSeeInstallation,
   hasDesignerRole,
   hasProductionRole,
   hasSalesRole,
@@ -76,6 +78,9 @@ export const SideMenu = () => {
   // Without tracked roles (demo mode) there is no workshop
   const showProduction =
     identity?.roles != null && hasProductionRole(identity.roles);
+  // The installers work on their own board; the sales people see it too
+  const showInstallation =
+    identity?.roles != null && canSeeInstallation(identity.roles);
   // Sources of leads and partner links are set by administrators and the sales head
   const showLeadSettings =
     identity?.administrator === true || isSalesHead(identity?.roles);
@@ -117,6 +122,17 @@ export const SideMenu = () => {
               match: "/production/*",
             }}
             active={!!matchPath("/production/*", location.pathname)}
+          />
+        )}
+        {showInstallation && (
+          <SideMenuLink
+            item={{
+              to: "/installation",
+              labelKey: "crm.menu.installation",
+              icon: HardHat,
+              match: "/installation/*",
+            }}
+            active={!!matchPath("/installation/*", location.pathname)}
           />
         )}
         {showLeadSettings && (

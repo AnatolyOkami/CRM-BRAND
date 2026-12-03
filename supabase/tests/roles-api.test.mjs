@@ -118,11 +118,11 @@ describe("the roles of the technical task", () => {
     );
     assert.deepEqual(write.body, []);
     assert.notEqual((await getDeal(inDesign.deal_id)).name, "hacked");
-    // the designer moves a deal inside the design stages, never out of them
+    // the designer moves a deal between the design stages and the order, never into the sales work
     const outside = await rpc(users.nobody.token, "transition_deal", {
       p_deal_id: inDesign.deal_id,
       p_expected_version: inDesign.version,
-      p_to_stage: "order",
+      p_to_stage: "processing",
     });
     assert.equal(outside.status, 403);
     const inside = await rpc(users.nobody.token, "transition_deal", {

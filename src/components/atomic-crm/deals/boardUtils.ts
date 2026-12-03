@@ -136,6 +136,13 @@ const KNOWN_ERRORS = new Set([
   "release_not_allowed_in_stage",
   "invalid_assignee",
   "deal_closed",
+  "nothing_ready_for_install",
+  "install_not_planned",
+  "not_your_job",
+  "already_taken",
+  "invalid_status",
+  "not_in_production",
+  "note_empty",
 ]);
 
 export type CommandErrorView =
