@@ -142,6 +142,13 @@ export type Deal = {
   contract_link?: string | null;
   // The mark of the card after the first sending to production (the card does not move)
   sent_to_production_at?: string | null;
+  // The designer who took the design task
+  designer_id?: Identifier | null;
+  // What is agreed about the installation: every field may be empty
+  install_address?: string | null;
+  install_when?: string | null;
+  install_contact_name?: string | null;
+  install_contact_phone?: string | null;
   // Leads that came through a partner link or the website
   partner_id?: Identifier | null;
   utm?: Record<string, string> | null;
@@ -212,14 +219,28 @@ export type UploadedOrderFile = {
 
 export type OrderLink = { url: string; label: string };
 
+/** A part of an order that is approved apart from the others (business cards, a sign...). */
+export type DealPart = {
+  deal_id: Identifier;
+  name: string;
+  /** The customer brought a ready layout */
+  client_layout: boolean;
+  approved: boolean;
+  approved_at: string | null;
+  approved_by: Identifier | null;
+  created_at: string;
+} & Pick<RaRecord, "id">;
+
 export type NotificationEvent = {
   recipient_sales_id: Identifier;
-  kind: "order_ready";
-  order_id: Identifier;
+  kind: "order_ready" | "design_ready";
+  /** The task of the workshop; a notification about the design has none */
+  order_id: Identifier | null;
   deal_id: Identifier;
   ready_cycle: number;
   payload: {
     order_number: number;
+    deal_name?: string;
     shop?: ProductionShop;
     customer_name: string;
     product_name: string;
@@ -256,6 +277,7 @@ export type StaffRole =
   | "office_head"
   | "manager"
   | "designer"
+  | "designer_sender"
   | "shop_typography"
   | "shop_wide_format"
   | "shop_signs"
@@ -278,7 +300,9 @@ export type DealStageHistory = {
     | "source"
     | "handoff"
     | "payment_due"
-    | "material";
+    | "material"
+    | "part"
+    | "install_info";
   from_stage: string | null;
   to_stage: string | null;
   from_sales_id: Identifier | null;

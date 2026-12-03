@@ -7,7 +7,11 @@ import {
 } from "ra-core";
 import { useCallback, useRef, useState } from "react";
 
-import { hasSalesRole, isSalesHead } from "../providers/commons/canAccess";
+import {
+  hasDesignerRole,
+  hasSalesRole,
+  isSalesHead,
+} from "../providers/commons/canAccess";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { OrderDialog } from "../production/OrderDialog";
 import { useOrderCommands } from "../production/useOrderCommands";
@@ -76,6 +80,7 @@ export const UnifiedBoard = ({
     salesId: identity?.id,
     isHead: isSalesHead(identity?.roles),
     canSell: hasSalesRole(identity?.roles),
+    canDesign: hasDesignerRole(identity?.roles),
   };
 
   // The tasks each workshop column currently shows

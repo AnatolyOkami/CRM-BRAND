@@ -733,6 +733,11 @@ begin
      or new.first_response_due_at is distinct from old.first_response_due_at
      or new.first_responded_at is distinct from old.first_responded_at
      or new.sent_to_production_at is distinct from old.sent_to_production_at
+     or new.designer_id is distinct from old.designer_id
+     or new.install_address is distinct from old.install_address
+     or new.install_when is distinct from old.install_when
+     or new.install_contact_name is distinct from old.install_contact_name
+     or new.install_contact_phone is distinct from old.install_contact_phone
      or new.partner_id is distinct from old.partner_id
      or new.intake_key is distinct from old.intake_key
      or new.utm is distinct from old.utm
@@ -814,11 +819,15 @@ declare
   v_new_ids bigint[];
   v_pos integer;
   v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_designer boolean;
+  v_design text[] := array['design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'];
 begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  if not private.is_sales_staff() then
+  -- A designer moves a deal only inside the design stages; the sales people move it anywhere
+  v_designer := not private.is_sales_staff() and private.is_designer();
+  if not (private.is_sales_staff() or v_designer) then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
   v_head := private.is_sales_head();
@@ -836,6 +845,9 @@ begin
   select * into v_deal from public.deals where id = p_deal_id for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if v_designer and not (v_deal.stage = any (v_design) and p_to_stage = any (v_design)) then
+    raise exception 'forbidden' using errcode = 'PT403';
   end if;
   -- Every manager works with the deals of colleagues: moving a deal never changes its owner
   if p_expected_version is null or v_deal.version <> p_expected_version then
@@ -873,6 +885,8 @@ begin
   update public.deals
     set stage = p_to_stage,
         updated_at = now(),
+        -- the designer who takes the design task stays on the card
+        designer_id = case when p_to_stage = 'design-in-progress' and v_designer then v_me else designer_id end,
         lost_reason = case
           when p_to_stage = 'lost' and v_deal.stage <> 'lost' then v_reason
           when v_deal.stage = 'lost' and p_to_stage <> 'lost' then null
@@ -897,6 +911,12 @@ begin
 
   if v_deal.stage <> p_to_stage then
     perform private.log_deal_event(p_deal_id, 'stage', v_deal.stage, p_to_stage, v_deal.sales_id, v_deal.sales_id, v_me, v_reason);
+    -- The responsible manager sees that the layout is ready
+    if p_to_stage = 'design-ready' and v_deal.sales_id is not null and v_deal.sales_id <> v_me then
+      insert into public.notification_events (recipient_sales_id, kind, order_id, deal_id, ready_cycle, payload)
+      values (v_deal.sales_id, 'design_ready', null, p_deal_id, 0,
+              jsonb_build_object('order_number', p_deal_id, 'deal_name', v_deal.name));
+    end if;
   end if;
 
   select * into v_deal from public.deals where id = p_deal_id;
@@ -1099,7 +1119,7 @@ begin
   end if;
   if exists (
     select 1 from unnest(coalesce(p_roles, '{}'::text[])) r
-    where r not in ('owner', 'office_head', 'manager', 'designer', 'shop_typography', 'shop_wide_format', 'shop_signs', 'installer')
+    where r not in ('owner', 'office_head', 'manager', 'designer', 'designer_sender', 'shop_typography', 'shop_wide_format', 'shop_signs', 'installer')
   ) then
     raise exception 'invalid_role' using errcode = 'PT422';
   end if;
@@ -1159,8 +1179,8 @@ begin
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
   end if;
-  -- only the people of the workshop of the task move it (the owner holds every role)
-  if not private.has_shop_role(v_order.shop) then
+  -- the people of the workshop of the task move it; so do the sales people (the workshop may forget to), the owner holds every role
+  if not (private.has_shop_role(v_order.shop) or private.is_sales_staff()) then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
 
@@ -1190,7 +1210,8 @@ begin
   -- The notification is created in the same transaction as the transition
   if p_to_stage = 'ready' then
     select d.sales_id into v_manager from public.deals d where d.id = v_order.deal_id;
-    if v_manager is not null then
+    -- a manager who moves the task himself needs no notification about it
+    if v_manager is not null and v_manager <> v_me then
       insert into public.notification_events (recipient_sales_id, kind, order_id, deal_id, ready_cycle, payload)
       values (v_manager, 'order_ready', v_order.id, v_order.deal_id, v_order.ready_cycle,
               jsonb_build_object('order_number', v_order.deal_id, 'shop', v_order.shop, 'customer_name', v_order.customer_name, 'product_name', v_order.product_name))
@@ -1705,15 +1726,13 @@ declare
   v_url text;
   v_path text;
   v_customer text;
-  v_paid bigint;
   v_seq integer;
-  v_payment_task bigint;
   v_label text;
 begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  if not private.is_sales_staff() then
+  if not private.can_dispatch() then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
   if p_shop is null or p_shop not in ('typography', 'wide-format', 'signs') then
@@ -1729,6 +1748,10 @@ begin
   select * into v_deal from public.deals where id = p_deal_id for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  -- a designer with the permission sends only the deals of the design stages
+  if not private.is_sales_staff() and v_deal.stage not in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved') then
+    raise exception 'forbidden' using errcode = 'PT403';
   end if;
   if v_deal.stage not in ('order', 'design-task', 'design-in-progress', 'design-ready', 'approval', 'approved', 'contract-signed') then
     raise exception 'order_stage_required' using errcode = 'PT422',
@@ -1754,10 +1777,7 @@ begin
      or jsonb_array_length(v_files) > 30 or jsonb_array_length(v_links) > 30 then
     raise exception 'invalid_materials' using errcode = 'PT422';
   end if;
-  -- wide format printing and signs do not accept a task without the file with the sizes and the specification
-  if p_shop in ('wide-format', 'signs') and jsonb_array_length(v_files) = 0 then
-    raise exception 'file_required' using errcode = 'PT422';
-  end if;
+  -- A file is not required: the workshops get materials from other sources too
 
   for v_item in select * from jsonb_array_elements(v_links) loop
     v_url := btrim(coalesce(v_item ->> 'url', ''));
@@ -1773,32 +1793,10 @@ begin
     end if;
   end loop;
 
-  -- A deal that is not paid in full needs the moment of the task "get the payment"; a task that is already there is reused
-  select coalesce(sum(case when dp.kind = 'refund' then - dp.amount else dp.amount end), 0)
-    into v_paid from public.deal_payments dp where dp.deal_id = p_deal_id;
-  if v_deal.amount is null or v_paid < v_deal.amount then
-    select t.id into v_payment_task from public.tasks t
-      where t.deal_id = p_deal_id and t.type = 'payment' and t.done_date is null;
-    if v_payment_task is null then
-      if p_payment_due_at is null then
-        raise exception 'payment_due_required' using errcode = 'PT422';
-      end if;
-      if v_deal.contact_ids is null or array_length(v_deal.contact_ids, 1) is null then
-        raise exception 'contact_required' using errcode = 'PT422';
-      end if;
-      insert into public.tasks (contact_id, deal_id, type, text, due_date, sales_id)
-      values (v_deal.contact_ids[1], p_deal_id, 'payment', 'Получить оплату по заказу «' || v_deal.name || '»',
-              p_payment_due_at, coalesce(v_deal.sales_id, v_me))
-      returning id into v_payment_task;
-      perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
-        'Задача «Получить оплату» на ' || to_char(p_payment_due_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'));
-    elsif p_payment_due_at is not null then
-      update public.tasks set due_date = p_payment_due_at where id = v_payment_task and due_date is distinct from p_payment_due_at;
-      if found then
-        perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
-          'Срок задачи «Получить оплату» изменён на ' || to_char(p_payment_due_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'));
-      end if;
-    end if;
+  -- The payment is the business of the manager, not of the workshop: the sending asks nothing about it.
+  -- A moment given on purpose still puts or moves the task "get the payment" (see set_payment_reminder).
+  if p_payment_due_at is not null then
+    perform private.apply_payment_reminder(p_deal_id, p_payment_due_at, v_me);
   end if;
 
   select coalesce(nullif(btrim(co.name), ''), nullif(btrim(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')), ''), '')
@@ -1832,7 +1830,7 @@ begin
 
   return private.command_store(v_uid, p_request_key, 'send_to_workshop', p_deal_id, jsonb_build_object(
     'order_id', v_order.id, 'deal_id', p_deal_id, 'shop', v_order.shop, 'sequence', v_order.sequence,
-    'stage', v_order.stage, 'payment_task_id', v_payment_task, 'replayed', false));
+    'stage', v_order.stage, 'replayed', false));
 end;
 $$;
 
@@ -1912,5 +1910,190 @@ begin
   perform private.log_deal_event(v_row.deal_id, 'material', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
     'Удалено: ' || coalesce(v_row.file_name, v_row.label, v_row.url));
   return jsonb_build_object('id', p_id, 'deal_id', v_row.deal_id);
+end;
+$$;
+
+-- Who may send a part of a deal to a workshop: the sales people, and a designer who was given the permission
+-- (the role "designer_sender") for the deals of the design stages
+CREATE OR REPLACE FUNCTION "private"."can_dispatch"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select private.is_sales_staff() or (private.is_designer() and private.has_role('designer_sender'))
+$$;
+
+-- Parts of an order that are approved apart from each other: the card shows the marks, an approved part may go on
+CREATE OR REPLACE FUNCTION "public"."save_deal_part"("p_deal_id" bigint, "p_id" bigint DEFAULT NULL::bigint, "p_name" "text" DEFAULT NULL::"text", "p_approved" boolean DEFAULT false, "p_client_layout" boolean DEFAULT false) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+  v_part public.deal_parts%rowtype;
+  v_name text := nullif(btrim(coalesce(p_name, '')), '');
+begin
+  if v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if not (private.is_sales_staff()
+          or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+
+  if p_id is null then
+    if v_name is null then
+      raise exception 'name_required' using errcode = 'PT422';
+    end if;
+    insert into public.deal_parts (deal_id, name, client_layout, approved, approved_at, approved_by, created_by)
+    values (p_deal_id, v_name, coalesce(p_client_layout, false), coalesce(p_approved, false),
+            case when coalesce(p_approved, false) then now() end, case when coalesce(p_approved, false) then v_me end, v_me)
+    returning * into v_part;
+  else
+    select * into v_part from public.deal_parts where id = p_id and deal_id = p_deal_id for update;
+    if not found then
+      raise exception 'part_not_found' using errcode = 'PT404';
+    end if;
+    update public.deal_parts
+      set name = coalesce(v_name, name),
+          client_layout = coalesce(p_client_layout, client_layout),
+          approved = coalesce(p_approved, approved),
+          approved_at = case when coalesce(p_approved, approved) and not approved then now()
+                             when not coalesce(p_approved, approved) then null else approved_at end,
+          approved_by = case when coalesce(p_approved, approved) and not approved then v_me
+                             when not coalesce(p_approved, approved) then null else approved_by end
+      where id = p_id
+      returning * into v_part;
+  end if;
+  perform private.log_deal_event(p_deal_id, 'part', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    'Часть «' || v_part.name || '»: ' || case when v_part.approved then 'согласована' else 'не согласована' end
+    || case when v_part.client_layout then ' (макет клиента)' else '' end);
+  return jsonb_build_object('id', v_part.id, 'deal_id', p_deal_id, 'approved', v_part.approved);
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."delete_deal_part"("p_id" bigint) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_part public.deal_parts%rowtype;
+  v_deal public.deals%rowtype;
+begin
+  if v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_part from public.deal_parts where id = p_id;
+  if not found then
+    raise exception 'part_not_found' using errcode = 'PT404';
+  end if;
+  select * into v_deal from public.deals where id = v_part.deal_id;
+  if not (private.is_sales_staff()
+          or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  delete from public.deal_parts where id = p_id;
+  perform private.log_deal_event(v_part.deal_id, 'part', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    'Часть «' || v_part.name || '» удалена');
+  return jsonb_build_object('id', p_id, 'deal_id', v_part.deal_id);
+end;
+$$;
+
+-- Where, when and with whom the installation is agreed. Every field may stay empty: the installer sees what is missing.
+CREATE OR REPLACE FUNCTION "public"."set_install_info"("p_deal_id" bigint, "p_address" "text" DEFAULT NULL::"text", "p_when" "text" DEFAULT NULL::"text", "p_contact_name" "text" DEFAULT NULL::"text", "p_contact_phone" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+begin
+  if v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  if not (private.is_sales_staff()
+          or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if length(coalesce(p_address, '')) > 300 or length(coalesce(p_when, '')) > 200
+     or length(coalesce(p_contact_name, '')) > 120 or length(coalesce(p_contact_phone, '')) > 60 then
+    raise exception 'text_too_long' using errcode = 'PT422';
+  end if;
+  update public.deals
+    set install_address = nullif(btrim(coalesce(p_address, '')), ''),
+        install_when = nullif(btrim(coalesce(p_when, '')), ''),
+        install_contact_name = nullif(btrim(coalesce(p_contact_name, '')), ''),
+        install_contact_phone = nullif(btrim(coalesce(p_contact_phone, '')), ''),
+        updated_at = now()
+    where id = p_deal_id;
+  perform private.log_deal_event(p_deal_id, 'install_info', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
+    'Данные монтажа обновлены');
+  return jsonb_build_object('deal_id', p_deal_id);
+end;
+$$;
+
+-- Puts the task "get the payment" of a deal, or moves the date of the one that is open; one task per deal
+CREATE OR REPLACE FUNCTION "private"."apply_payment_reminder"("p_deal_id" bigint, "p_due_at" timestamp with time zone, "p_actor" bigint) RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_deal public.deals%rowtype;
+  v_task bigint;
+begin
+  select * into v_deal from public.deals where id = p_deal_id;
+  select t.id into v_task from public.tasks t where t.deal_id = p_deal_id and t.type = 'payment' and t.done_date is null;
+  if v_task is null then
+    if v_deal.contact_ids is null or array_length(v_deal.contact_ids, 1) is null then
+      raise exception 'contact_required' using errcode = 'PT422';
+    end if;
+    insert into public.tasks (contact_id, deal_id, type, text, due_date, sales_id)
+    values (v_deal.contact_ids[1], p_deal_id, 'payment', 'Получить оплату по заказу «' || v_deal.name || '»',
+            p_due_at, coalesce(v_deal.sales_id, p_actor));
+    perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, p_actor,
+      'Задача «Получить оплату» на ' || to_char(p_due_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'));
+  else
+    update public.tasks set due_date = p_due_at where id = v_task and due_date is distinct from p_due_at;
+    if found then
+      perform private.log_deal_event(p_deal_id, 'payment_due', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, p_actor,
+        'Срок задачи «Получить оплату» изменён на ' || to_char(p_due_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI'));
+    end if;
+  end if;
+end;
+$$;
+
+-- The manager asks for a reminder to get the payment, or moves its date; the full payment closes it
+CREATE OR REPLACE FUNCTION "public"."set_payment_reminder"("p_deal_id" bigint, "p_due_at" timestamp with time zone) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_me bigint := private.current_sales_id();
+  v_deal public.deals%rowtype;
+begin
+  if v_me is null then
+    raise exception 'not_authenticated' using errcode = 'PT401';
+  end if;
+  if not private.is_sales_staff() then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if p_due_at is null then
+    raise exception 'payment_due_required' using errcode = 'PT422';
+  end if;
+  select * into v_deal from public.deals where id = p_deal_id for update;
+  if not found or v_deal.archived_at is not null then
+    raise exception 'deal_not_found' using errcode = 'PT404';
+  end if;
+  perform private.apply_payment_reminder(p_deal_id, p_due_at, v_me);
+  return jsonb_build_object('deal_id', p_deal_id);
 end;
 $$;

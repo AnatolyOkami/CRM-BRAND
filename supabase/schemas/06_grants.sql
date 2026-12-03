@@ -331,3 +331,24 @@ revoke all on table public.deal_materials from anon, authenticated;
 grant select on table public.deal_materials to authenticated;
 grant all on table public.deal_materials to service_role;
 grant all on sequence public.deal_materials_id_seq to service_role;
+
+--
+-- Design and approval
+--
+
+revoke all on function private.can_dispatch() from public, anon;
+grant execute on function private.can_dispatch() to authenticated, service_role;
+revoke all on function public.save_deal_part(bigint, bigint, text, boolean, boolean) from public, anon;
+revoke all on function public.delete_deal_part(bigint) from public, anon;
+revoke all on function public.set_install_info(bigint, text, text, text, text) from public, anon;
+grant execute on function public.save_deal_part(bigint, bigint, text, boolean, boolean) to authenticated, service_role;
+grant execute on function public.delete_deal_part(bigint) to authenticated, service_role;
+grant execute on function public.set_install_info(bigint, text, text, text, text) to authenticated, service_role;
+revoke all on table public.deal_parts from anon, authenticated;
+grant select on table public.deal_parts to authenticated;
+grant all on table public.deal_parts to service_role;
+grant all on sequence public.deal_parts_id_seq to service_role;
+
+revoke all on function private.apply_payment_reminder(bigint, timestamp with time zone, bigint) from public, anon, authenticated;
+revoke all on function public.set_payment_reminder(bigint, timestamp with time zone) from public, anon;
+grant execute on function public.set_payment_reminder(bigint, timestamp with time zone) to authenticated, service_role;

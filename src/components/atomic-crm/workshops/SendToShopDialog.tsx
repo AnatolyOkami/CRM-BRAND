@@ -1,13 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  useDataProvider,
-  useGetList,
-  useGetOne,
-  useNotify,
-  useTranslate,
-} from "ra-core";
+import { useDataProvider, useGetList, useNotify, useTranslate } from "ra-core";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -27,15 +22,14 @@ import {
 import type { CrmDataProvider } from "../providers/types";
 import type {
   Deal,
-  DealFinanceRow,
+  DealMaterial,
   OrderLink,
   ProductionShop,
-  Task,
   UploadedOrderFile,
 } from "../types";
-import { toLocalInputValue } from "../deals/manualDeal";
+import { formatSize } from "./formatSize";
 import { MaterialsForm } from "./MaterialsForm";
-import { getPaymentNeed, getShop, validateSendForm } from "./shops";
+import { getShop, mergeMaterials, validateSendForm } from "./shops";
 
 export interface SendTarget {
   deal: Deal;
@@ -46,7 +40,8 @@ export interface SendTarget {
 
 /**
  * The sending of a part of the deal to a workshop. The deal card does not move: the workshop gets a
- * copy of it with this task and these materials. Cancelling, or an error, changes nothing. The form
+ * copy of it with this task and the materials that were chosen for it. Nothing about the payment is
+ * asked here: it is none of the workshop's business. Cancelling, or an error, changes nothing. The form
  * keeps one request key, so a double click or a retry gives one task.
  */
 export const SendToShopDialog = ({
@@ -57,7 +52,7 @@ export const SendToShopDialog = ({
   onClose: () => void;
 }) => (
   <Dialog open={target != null} onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="max-h-9/10 overflow-y-auto lg:max-w-2xl">
+    <DialogContent className="max-h-[92dvh] overflow-y-auto lg:max-w-2xl">
       {target && (
         <SendForm
           key={`${target.deal.id}-${target.shop}-${target.reorder}`}
@@ -88,39 +83,42 @@ const SendForm = ({
   const [instructions, setInstructions] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [oneCNumber, setOneCNumber] = useState("");
-  const [paymentDueAt, setPaymentDueAt] = useState("");
   const [files, setFiles] = useState<UploadedOrderFile[]>([]);
   const [links, setLinks] = useState<OrderLink[]>([]);
+  const [chosen, setChosen] = useState<ReadonlySet<string | number>>(new Set());
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState(false);
 
-  // The money of the deal and the payment task that may already be there
-  const { data: finance } = useGetOne<DealFinanceRow>("deals_finance", {
-    id: deal.id,
-  });
-  const { data: openTasks } = useGetList<Task>("tasks", {
-    pagination: { page: 1, perPage: 1 },
-    sort: { field: "id", order: "ASC" },
-    filter: { deal_id: deal.id, type: "payment", "done_date@is": null },
-  });
-  const existingDue = openTasks?.[0]?.due_date ?? null;
-  const payment = getPaymentNeed(
-    { amount: deal.amount ?? null },
-    finance?.paid ?? 0,
-    existingDue,
+  // What is already in the deal: any of it can be sent to this workshop with a tick
+  const { data: dealMaterials = [] } = useGetList<DealMaterial>(
+    "deal_materials",
+    {
+      filter: { deal_id: deal.id },
+      pagination: { page: 1, perPage: 200 },
+      sort: { field: "id", order: "ASC" },
+    },
   );
 
-  const errors = validateSendForm(
-    shop,
-    { productName, fileCount: files.length, oneCNumber, paymentDueAt },
-    payment,
-  );
+  const errors = validateSendForm(shop, { productName, oneCNumber });
+
+  const toggle = (id: string | number) =>
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const onSubmit = async () => {
     setTouched(true);
     if (Object.keys(errors).length > 0 || submitting || uploading) return;
     setSubmitting(true);
+    const merged = mergeMaterials(
+      dealMaterials.filter((item) => chosen.has(item.id)),
+      files,
+      links,
+    );
     try {
       await dataProvider.sendToWorkshop({
         dealId: deal.id,
@@ -129,11 +127,8 @@ const SendForm = ({
         instructions: instructions.trim() || undefined,
         dueDate: dueDate || null,
         oneCNumber: shop.hasOneCNumber ? oneCNumber.trim() : undefined,
-        files,
-        links,
-        paymentDueAt: paymentDueAt
-          ? new Date(paymentDueAt).toISOString()
-          : null,
+        files: merged.files,
+        links: merged.links,
         reorder,
         requestKey: requestKey.current,
       });
@@ -147,7 +142,6 @@ const SendForm = ({
           "production_orders",
           "production_order_materials",
           "deal_stage_history",
-          "tasks",
         ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       );
       onClose();
@@ -162,15 +156,16 @@ const SendForm = ({
     }
   };
 
+  const dealFiles = dealMaterials.filter((item) => item.kind === "file");
+  const dealLinks = dealMaterials.filter((item) => item.kind === "link");
+
   return (
     <>
       <DialogHeader>
         <DialogTitle>
           {translate(
             reorder ? "crm.send_dialog.title_reorder" : "crm.send_dialog.title",
-            {
-              shop: translate(shop.labelKey),
-            },
+            { shop: translate(shop.labelKey) },
           )}
         </DialogTitle>
       </DialogHeader>
@@ -200,6 +195,7 @@ const SendForm = ({
           <Textarea
             id="send-instructions"
             rows={3}
+            className="max-h-40"
             value={instructions}
             onChange={(event) => setInstructions(event.target.value)}
           />
@@ -238,54 +234,52 @@ const SendForm = ({
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {translate(
-            shop.fileRequired
-              ? "crm.send_dialog.file_hint_required"
-              : "crm.send_dialog.file_hint_optional",
-          )}
+          {translate("crm.send_dialog.materials_hint")}
         </p>
+
+        {dealMaterials.length > 0 && (
+          <fieldset className="flex flex-col gap-2 rounded-md border bg-card p-3">
+            <legend className="px-1 text-sm font-medium">
+              {translate("crm.send_dialog.from_deal")}
+            </legend>
+            <ul className="flex flex-col gap-1">
+              {[...dealFiles, ...dealLinks].map((item) => (
+                <li key={item.id}>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={chosen.has(item.id)}
+                      onCheckedChange={() => toggle(item.id)}
+                    />
+                    <span className="min-w-0 truncate">
+                      {item.kind === "file"
+                        ? item.file_name
+                        : item.label || item.url}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {item.kind === "file"
+                        ? item.file_size
+                          ? formatSize(item.file_size)
+                          : translate("crm.handoff.files")
+                        : translate("crm.handoff.links")}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+
         <MaterialsForm
           dealId={deal.id}
           files={files}
           links={links}
-          filesRequired={shop.fileRequired}
-          filesError={touched ? errors.files : undefined}
           onFilesChange={setFiles}
           onLinksChange={setLinks}
           onUploadingChange={setUploading}
         />
-
-        {payment.needed && (
-          <div className="flex flex-col gap-1.5 rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30">
-            <Label htmlFor="send-payment">
-              {translate("crm.send_dialog.payment_due")}
-              {payment.existingDueAt ? "" : " *"}
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              {translate(
-                payment.existingDueAt
-                  ? "crm.send_dialog.payment_hint_existing"
-                  : "crm.send_dialog.payment_hint",
-              )}
-            </p>
-            <Input
-              id="send-payment"
-              type="datetime-local"
-              min={toLocalInputValue(new Date())}
-              value={paymentDueAt}
-              aria-invalid={touched && !!errors.paymentDueAt}
-              onChange={(event) => setPaymentDueAt(event.target.value)}
-            />
-            {touched && errors.paymentDueAt && (
-              <p className="text-xs text-destructive">
-                {translate(errors.paymentDueAt)}
-              </p>
-            )}
-          </div>
-        )}
       </div>
 
-      <DialogFooter>
+      <DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-3">
         <Button variant="outline" onClick={onClose} disabled={submitting}>
           {translate("ra.action.cancel")}
         </Button>

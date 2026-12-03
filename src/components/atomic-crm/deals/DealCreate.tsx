@@ -49,7 +49,7 @@ export const DealCreate = ({ open }: { open: boolean }) => {
 
   return (
     <Dialog open={open} onOpenChange={() => handleClose()}>
-      <DialogContent className="max-h-9/10 overflow-y-auto lg:max-w-2xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto lg:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">
             <TitleText />

@@ -24,7 +24,11 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 
 import { CompanyAvatar } from "../companies/CompanyAvatar";
-import { hasDesignerRole, hasSalesRole } from "../providers/commons/canAccess";
+import {
+  canDispatch,
+  hasDesignerRole,
+  hasSalesRole,
+} from "../providers/commons/canAccess";
 import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
 import { getDateFnsLocale } from "../misc/RelativeDate";
 import { DealNotificationBanner } from "../notifications/DealNotificationBanner";
@@ -38,7 +42,11 @@ import { ContactList } from "./ContactList";
 import { DealHistory } from "./DealHistory";
 import { DealIntake } from "./DealIntake";
 import { DealPayments } from "./DealPayments";
+import { PaymentReminder } from "./PaymentReminder";
 import { DealMaterials } from "../workshops/DealMaterials";
+import { DealParts } from "../design/DealParts";
+import { DesignActions } from "../design/DesignActions";
+import { InstallInfoBlock } from "../design/InstallInfoBlock";
 import { DealWorkshops } from "../workshops/DealWorkshops";
 import {
   findDealLabel,
@@ -55,7 +63,7 @@ export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="lg:max-w-4xl p-4 overflow-y-auto max-h-9/10 top-1/20 translate-y-0">
+      <DialogContent className="top-[4dvh] max-h-[92dvh] translate-y-0 overflow-y-auto p-4 lg:max-w-4xl">
         {id ? (
           <ShowBase id={id}>
             <DealShowContent />
@@ -79,7 +87,8 @@ const DealShowContent = () => {
   if (!record) return null;
   // The sales people work with the whole deal; the designer reads the deal and adds files to it
   const canSell = hasSalesRole(identity?.roles);
-  const canSeeWorkshops = canSell;
+  const canDesign = hasDesignerRole(identity?.roles);
+  const canSeeWorkshops = canSell || canDispatch(identity?.roles);
   const canEditMaterials = canSell || hasDesignerRole(identity?.roles);
   const closingDate = record.expected_closing_date;
   const reply = getReplyStatus(record);
@@ -139,7 +148,8 @@ const DealShowContent = () => {
               </div>
             </div>
 
-            <div className="flex flex-col">
+            {/* The money is for the sales people: the designer works with the layout */}
+            <div className={canSell ? "flex flex-col" : "hidden"}>
               <span className="text-xs text-muted-foreground tracking-wide">
                 {translate("resources.deals.fields.amount")}
               </span>
@@ -245,9 +255,27 @@ const DealShowContent = () => {
             )}
           </div>
 
+          {(canSell || canDesign) && (
+            <div
+              data-direction="design"
+              className="m-4 flex flex-col gap-4 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
+            >
+              <DesignActions
+                deal={record}
+                canSell={canSell}
+                canDesign={canDesign}
+              />
+              <DealParts dealId={record.id} canEdit={canSell || canDesign} />
+              <InstallInfoBlock deal={record} canEdit={canSell || canDesign} />
+            </div>
+          )}
+
           {canSeeWorkshops && (
             <div className="m-4">
-              <DealWorkshops deal={record} canSend={canSell} />
+              <DealWorkshops
+                deal={record}
+                canSend={canDispatch(identity?.roles)}
+              />
             </div>
           )}
 
@@ -258,12 +286,15 @@ const DealShowContent = () => {
             <DealMaterials dealId={record.id} canEdit={canEditMaterials} />
           </div>
 
-          <div
-            data-direction="payment"
-            className="m-4 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
-          >
-            <DealPayments dealId={record.id} />
-          </div>
+          {canSell && (
+            <div
+              data-direction="payment"
+              className="m-4 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
+            >
+              <DealPayments dealId={record.id} />
+              <PaymentReminder dealId={record.id} />
+            </div>
+          )}
 
           {!!record.contact_ids?.length && (
             <div className="m-4">

@@ -143,6 +143,8 @@ alter table public.notification_events enable row level security;
 create policy "Orders are visible by role" on public.production_orders for select to authenticated using (
     (select private.is_sales_staff())
     or (select private.has_shop_role(shop))
+    -- a designer who may send to the workshops sees the tasks of the deals of the design stages
+    or ((select private.can_dispatch()) and exists (select 1 from public.deals d where d.id = production_orders.deal_id))
 );
 create policy "Materials follow order visibility" on public.production_order_materials for select to authenticated using (
     exists (select 1 from public.production_orders o where o.id = production_order_materials.order_id)
@@ -170,4 +172,10 @@ create policy "Sales staff can read lead partners" on public.lead_partners for s
 alter table public.deal_materials enable row level security;
 create policy "Deal materials follow deal visibility" on public.deal_materials for select to authenticated using (
     exists (select 1 from public.deals d where d.id = deal_materials.deal_id)
+);
+
+-- Parts of the order: follow the visibility of the deal
+alter table public.deal_parts enable row level security;
+create policy "Deal parts follow deal visibility" on public.deal_parts for select to authenticated using (
+    exists (select 1 from public.deals d where d.id = deal_parts.deal_id)
 );

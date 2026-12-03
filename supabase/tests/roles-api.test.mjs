@@ -97,7 +97,7 @@ describe("the roles of the technical task", () => {
     assert.equal(moved.status, 200, JSON.stringify(moved.body));
   });
 
-  it("shows the designer only the deals of the design stages, read only", async () => {
+  it("shows the designer only the deals of the design stages and lets work only inside them", async () => {
     await setRoles("nobody", ["designer"]);
     const inDesign = await stageOf("in design", "design-task");
     const inSales = await stageOf("in sales", "order");
@@ -118,12 +118,19 @@ describe("the roles of the technical task", () => {
     );
     assert.deepEqual(write.body, []);
     assert.notEqual((await getDeal(inDesign.deal_id)).name, "hacked");
-    const move = await rpc(users.nobody.token, "transition_deal", {
+    // the designer moves a deal inside the design stages, never out of them
+    const outside = await rpc(users.nobody.token, "transition_deal", {
+      p_deal_id: inDesign.deal_id,
+      p_expected_version: inDesign.version,
+      p_to_stage: "order",
+    });
+    assert.equal(outside.status, 403);
+    const inside = await rpc(users.nobody.token, "transition_deal", {
       p_deal_id: inDesign.deal_id,
       p_expected_version: inDesign.version,
       p_to_stage: "design-in-progress",
     });
-    assert.equal(move.status, 403);
+    assert.equal(inside.status, 200, JSON.stringify(inside.body));
     const contacts = await rest(users.nobody.token, "GET", "/rest/v1/contacts");
     assert.deepEqual(contacts.body, []);
     const money = await rest(

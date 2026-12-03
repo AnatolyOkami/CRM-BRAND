@@ -103,7 +103,8 @@ export const NoteInputs = ({
         rows={2}
         inputClassName={cn(
           "transition-[min-height] duration-300 ease-in-out",
-          isExpanded && "min-h-[20rem]",
+          // the field grows with the text but never so far that the save button leaves the screen
+          isExpanded && "min-h-32 max-h-[40dvh] overflow-y-auto",
         )}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}

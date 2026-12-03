@@ -26,7 +26,7 @@ export const OrderDialog = ({
   const translate = useTranslate();
   return (
     <Dialog open={order != null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-9/10 overflow-y-auto lg:max-w-2xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto lg:max-w-2xl">
         {order && (
           <>
             <DialogHeader>

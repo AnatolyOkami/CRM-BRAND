@@ -3,77 +3,45 @@ import { describe, expect, it } from "vitest";
 import {
   canMoveShopTask,
   canSendToWorkshop,
-  getPaymentNeed,
   getShop,
+  mergeMaterials,
   validateSendForm,
 } from "./shops";
 
-const base = {
-  productName: "Баннер",
-  fileCount: 1,
-  oneCNumber: "",
-  paymentDueAt: "2026-12-05T10:00",
-};
-const paid = { needed: false, existingDueAt: null };
+const base = { productName: "Баннер", oneCNumber: "" };
 
 describe("validateSendForm", () => {
   it("needs the product in every workshop", () => {
     for (const id of ["typography", "wide-format", "signs"] as const) {
       expect(
-        validateSendForm(getShop(id), { ...base, productName: " " }, paid),
+        validateSendForm(getShop(id), { ...base, productName: " " }),
       ).toEqual({ productName: "ra.validation.required" });
     }
   });
 
-  it("takes a typography task without a file but not wide format printing or signs", () => {
-    const noFile = { ...base, fileCount: 0 };
-
-    expect(validateSendForm(getShop("typography"), noFile, paid)).toEqual({});
-    expect(validateSendForm(getShop("wide-format"), noFile, paid)).toEqual({
-      files: "crm.send_dialog.file_required",
-    });
-    expect(validateSendForm(getShop("signs"), noFile, paid)).toEqual({
-      files: "crm.send_dialog.file_required",
-    });
+  it("takes a task of every workshop without a file or a payment date", () => {
+    for (const id of ["typography", "wide-format", "signs"] as const) {
+      expect(validateSendForm(getShop(id), base)).toEqual({});
+    }
   });
 
   it("limits the number of the accounting system to forty characters, in the typography", () => {
     const long = { ...base, oneCNumber: "x".repeat(41) };
 
-    expect(validateSendForm(getShop("typography"), long, paid)).toEqual({
+    expect(validateSendForm(getShop("typography"), long)).toEqual({
       oneCNumber: "crm.send_dialog.one_c_too_long",
     });
-    expect(validateSendForm(getShop("signs"), long, paid)).toEqual({});
-  });
-
-  it("asks for the moment of the payment task of an unpaid deal, unless the task is already there", () => {
-    const unpaid = { needed: true, existingDueAt: null };
-    const reused = { needed: true, existingDueAt: "2026-12-05T10:00:00Z" };
-    const empty = { ...base, paymentDueAt: "" };
-
-    expect(validateSendForm(getShop("typography"), empty, unpaid)).toEqual({
-      paymentDueAt: "crm.send_dialog.payment_due_required",
-    });
-    expect(validateSendForm(getShop("typography"), empty, reused)).toEqual({});
-    expect(validateSendForm(getShop("typography"), base, unpaid)).toEqual({});
-  });
-});
-
-describe("getPaymentNeed", () => {
-  it("is needed while the deal is not paid in full, and for an unknown price", () => {
-    expect(getPaymentNeed({ amount: 1000 }, 400, null).needed).toBe(true);
-    expect(getPaymentNeed({ amount: 1000 }, 1000, null).needed).toBe(false);
-    expect(getPaymentNeed({ amount: 1000 }, 1500, null).needed).toBe(false);
-    expect(getPaymentNeed({ amount: null }, 5000, null).needed).toBe(true);
+    expect(validateSendForm(getShop("signs"), long)).toEqual({});
   });
 });
 
 describe("canMoveShopTask", () => {
-  it("lets a workshop employee move the tasks of the own workshop only, and the owner every one", () => {
+  it("lets a workshop employee move the tasks of the own workshop, the sales people every one", () => {
     expect(canMoveShopTask(["shop_signs"], "signs")).toBe(true);
     expect(canMoveShopTask(["shop_signs"], "typography")).toBe(false);
     expect(canMoveShopTask(["owner"], "wide-format")).toBe(true);
-    expect(canMoveShopTask(["manager"], "signs")).toBe(false);
+    expect(canMoveShopTask(["manager"], "signs")).toBe(true);
+    expect(canMoveShopTask(["designer"], "signs")).toBe(false);
     expect(canMoveShopTask(undefined, "signs")).toBe(false);
   });
 });
@@ -86,5 +54,46 @@ describe("canSendToWorkshop", () => {
     for (const stage of ["opportunity", "processing", "lost", "won"]) {
       expect(canSendToWorkshop(stage)).toBe(false);
     }
+  });
+});
+
+describe("mergeMaterials", () => {
+  const deal = (over: Record<string, unknown>) =>
+    ({
+      id: 1,
+      deal_id: 5,
+      kind: "file",
+      label: null,
+      url: null,
+      file_path: null,
+      file_name: null,
+      file_size: null,
+      mime_type: null,
+      created_by: null,
+      created_at: "",
+      ...over,
+    }) as never;
+
+  it("sends what was ticked in the deal, then what was added in the form, once", () => {
+    const merged = mergeMaterials(
+      [
+        deal({ file_path: "5/a.pdf", file_name: "a.pdf", file_size: 10 }),
+        deal({ kind: "link", url: "https://x.example/m", label: "Макет" }),
+      ],
+      [
+        { path: "5/a.pdf", name: "a.pdf", size: 10, type: "" },
+        { path: "5/b.pdf", name: "b.pdf", size: 20, type: "" },
+      ],
+      [{ url: "https://x.example/m", label: "" }],
+    );
+
+    expect(merged.files.map((f) => f.path)).toEqual(["5/a.pdf", "5/b.pdf"]);
+    expect(merged.links).toEqual([
+      { url: "https://x.example/m", label: "Макет" },
+    ]);
+  });
+
+  it("is empty when nothing was chosen or added", () => {
+    expect(mergeMaterials([], [], [])).toEqual({ files: [], links: [] });
   });
 });

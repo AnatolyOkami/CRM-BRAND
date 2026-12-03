@@ -62,7 +62,7 @@ export const DealArchivedList = () => {
         {translate("resources.deals.archived.view")}
       </Button>
       <Dialog open={openDialog} onOpenChange={() => setOpenDialog(false)}>
-        <DialogContent className="lg:max-w-4xl overflow-y-auto max-h-9/10 top-1/20 translate-y-0">
+        <DialogContent className="lg:max-w-4xl overflow-y-auto max-h-[92dvh] top-[4dvh] translate-y-0">
           <DialogTitle>
             {translate("resources.deals.archived.list_title")}
           </DialogTitle>

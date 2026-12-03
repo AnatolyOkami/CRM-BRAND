@@ -47,3 +47,16 @@
 
 - Вход в линию для сотрудников цеха и монтажника: их карточки появятся вместе с заданиями цехов и монтажа (пункты 3 и 4); пока
   цех работает на странице «Производство».
+
+## Workshops, design and test accounts (update)
+
+- Sending a deal to a workshop needs only the product name and the 1C number. A file is optional; the manager ticks
+  which of the deal's files go to that workshop and may add new files or links. Payment is never part of this dialog:
+  the manager sets a payment reminder in the payment block of the deal (`set_payment_reminder`).
+- A manager (and the owner and office head) may move a workshop task to "Готово" themselves; no notification is sent
+  to the person who made the move.
+- Design stages: the designer takes tasks, uploads layouts and parts; a designer with the `designer_sender` role may
+  also send deals to workshops while the deal is at a design stage. Migration: `20261203090000_design_and_approval.sql`,
+  `20261203120000_workshop_relax.sql`.
+- Test accounts, one per role: `sudo deploy/create-test-users.sh` on the server (asks for a password base, not stored);
+  `sudo deploy/create-test-users.sh --disable` switches them off and bans their sign-in.

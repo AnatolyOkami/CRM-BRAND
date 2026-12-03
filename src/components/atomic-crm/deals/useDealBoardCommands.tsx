@@ -8,6 +8,7 @@ import type { CrmDataProvider } from "../providers/types";
 import type { Deal } from "../types";
 import { describeCommandError, planMove } from "./boardUtils";
 import { CallResultDialog } from "./CallResultDialog";
+import { InstallInfoDialog } from "../design/InstallInfoDialog";
 import { LostReasonDialog } from "./LostReasonDialog";
 
 interface MoveOptions {
@@ -42,6 +43,8 @@ export const useDealBoardCommands = (): {
   const [busy, setBusy] = useState(false);
   const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
   const [pendingCall, setPendingCall] = useState<Deal | null>(null);
+  // The reminder to agree the installation pops up when a deal gets to the approval
+  const [pendingInstall, setPendingInstall] = useState<Deal | null>(null);
 
   const refresh = () =>
     Promise.all(
@@ -54,11 +57,15 @@ export const useDealBoardCommands = (): {
       ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
     );
 
-  const run = async (action: () => Promise<unknown>, successKey?: string) => {
+  const run = async (
+    action: () => Promise<unknown>,
+    successKey?: string,
+  ): Promise<boolean> => {
     setBusy(true);
     try {
       await action();
       if (successKey) notify(successKey, { type: "success" });
+      return true;
     } catch (error: unknown) {
       const code = error instanceof DealCommandError ? error.code : "unknown";
       const view = describeCommandError(code);
@@ -66,6 +73,7 @@ export const useDealBoardCommands = (): {
         type: view.conflict ? "warning" : "error",
         messageArgs: { code },
       });
+      return false;
     } finally {
       setBusy(false);
       await refresh();
@@ -133,7 +141,9 @@ export const useDealBoardCommands = (): {
             toStage,
             beforeDealId: options.beforeDealId,
           });
-        }, "crm.board.moved");
+        }, "crm.board.moved").then((ok) => {
+          if (ok && toStage === "approval") setPendingInstall(deal);
+        });
         return;
       case "move":
         void run(
@@ -145,7 +155,11 @@ export const useDealBoardCommands = (): {
               beforeDealId: options.beforeDealId,
             }),
           options.sameColumnReorder ? undefined : "crm.board.moved",
-        );
+        ).then((ok) => {
+          if (ok && toStage === "approval" && !options.sameColumnReorder) {
+            setPendingInstall(deal);
+          }
+        });
         return;
     }
   };
@@ -194,6 +208,11 @@ export const useDealBoardCommands = (): {
       <CallResultDialog
         deal={pendingCall}
         onClose={() => setPendingCall(null)}
+      />
+      <InstallInfoDialog
+        deal={pendingInstall}
+        reminder
+        onClose={() => setPendingInstall(null)}
       />
       <LostReasonDialog
         open={pendingClose != null}

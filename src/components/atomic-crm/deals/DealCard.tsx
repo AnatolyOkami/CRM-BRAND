@@ -40,6 +40,7 @@ import type {
 import { WorkshopProgress } from "../workshops/WorkshopProgress";
 import { getReplyStatus } from "./boardUtils";
 import { stageDirection } from "./boardLayout";
+import { isDesignStage } from "../design/designFlow";
 import { PaymentBadge } from "./PaymentBadge";
 import { formatDealCategories } from "./dealUtils";
 import type { useDealBoardCommands } from "./useDealBoardCommands";
@@ -50,6 +51,8 @@ export interface DealCardViewer {
   salesId?: Identifier;
   isHead: boolean;
   canSell: boolean;
+  /** The designer moves the cards of the design stages */
+  canDesign?: boolean;
 }
 
 export const DealCard = ({
@@ -77,7 +80,10 @@ export const DealCard = ({
     <Draggable
       draggableId={String(deal.id)}
       index={index}
-      isDragDisabled={commands.busy || !viewer.canSell}
+      isDragDisabled={
+        commands.busy ||
+        !(viewer.canSell || (viewer.canDesign && isDesignStage(deal.stage)))
+      }
     >
       {(provided, snapshot) => (
         <DealCardContent
@@ -141,7 +147,7 @@ export const DealCardContent = ({
 
   const reply = getReplyStatus(deal);
   const amount =
-    deal.amount != null && deal.amount > 0
+    viewer?.canSell !== false && deal.amount != null && deal.amount > 0
       ? deal.amount.toLocaleString("ru-RU", {
           style: "currency",
           currency,
@@ -297,15 +303,18 @@ const CardMenu = ({
 }) => {
   const translate = useTranslate();
   const { dealStages } = useConfigurationContext();
-  if (!viewer.canSell) return null;
+  if (!viewer.canSell && !viewer.canDesign) return null;
 
   const isOwner = deal.sales_id != null && deal.sales_id === viewer.salesId;
   const canRelease =
+    viewer.canSell &&
     deal.sales_id != null &&
     (isOwner || viewer.isHead) &&
     ["opportunity", "processing"].includes(deal.stage);
   const canRecordCall =
-    deal.sales_id != null && !["won", "lost"].includes(deal.stage);
+    viewer.canSell &&
+    deal.sales_id != null &&
+    !["won", "lost"].includes(deal.stage);
 
   return (
     <DropdownMenu>
@@ -332,6 +341,7 @@ const CardMenu = ({
           </DropdownMenuLabel>
           {dealStages
             .filter((stage) => stage.value !== deal.stage)
+            .filter((stage) => viewer.canSell || isDesignStage(stage.value))
             .map((stage) => (
               <DropdownMenuItem
                 key={stage.value}

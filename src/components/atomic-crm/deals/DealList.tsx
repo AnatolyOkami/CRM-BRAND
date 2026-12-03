@@ -17,7 +17,7 @@ import { FilterButton } from "@/components/admin/filter-form";
 import { SearchInput } from "@/components/admin/search-input";
 
 import { DataImportButton } from "../dataImport/DataImportButton";
-import { isSalesHead } from "../providers/commons/canAccess";
+import { hasSalesRole, isSalesHead } from "../providers/commons/canAccess";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { TopToolbar } from "../layout/TopToolbar";
 import { AccountManagerInput } from "../sales/AccountManagerInput";
@@ -130,12 +130,14 @@ const DealActions = () => {
   const { identity } = useGetIdentity();
   // Importing past deals writes straight into the won stage: only the sales head may do it
   const canImport = identity?.roles == null || isSalesHead(identity.roles);
+  // A designer only works the design stages: no new requests, no export of the deals
+  const canSell = hasSalesRole(identity?.roles);
   return (
     <TopToolbar>
       <FilterButton />
-      {canImport && <DataImportButton resource="deals" />}
-      <ExportButton />
-      <CreateButton label="crm.board.new_request" />
+      {canImport && canSell && <DataImportButton resource="deals" />}
+      {canSell && <ExportButton />}
+      {canSell && <CreateButton label="crm.board.new_request" />}
     </TopToolbar>
   );
 };

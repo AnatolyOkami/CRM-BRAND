@@ -17,11 +17,23 @@ export const DealNotificationBanner = ({ dealId }: { dealId: Identifier }) => {
   );
   if (!notification) return null;
   return (
-    <Banner id={notification.id} number={notification.payload.order_number} />
+    <Banner
+      id={notification.id}
+      number={notification.payload.order_number}
+      design={notification.kind === "design_ready"}
+    />
   );
 };
 
-const Banner = ({ id, number }: { id: Identifier; number: number }) => {
+const Banner = ({
+  id,
+  number,
+  design,
+}: {
+  id: Identifier;
+  number: number;
+  design: boolean;
+}) => {
   const translate = useTranslate();
   const confirm = useConfirmNotification(id);
   return (
@@ -30,8 +42,9 @@ const Banner = ({ id, number }: { id: Identifier; number: number }) => {
       className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-muted p-3"
     >
       <span className="text-sm font-medium">
-        {translate("crm.order.number", { number })}:{" "}
-        {translate("crm.order.stages.ready")}
+        {design
+          ? translate("crm.design.layout_ready_banner", { number })
+          : `${translate("crm.order.number", { number })}: ${translate("crm.order.stages.ready")}`}
       </span>
       <Button
         size="sm"
