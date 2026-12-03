@@ -46,7 +46,7 @@ export const TaskEdit = ({
           }}
           redirect={false}
         >
-          <DialogContent className="lg:max-w-xl overflow-y-auto max-h-9/10 top-1/20 translate-y-0">
+          <DialogContent className="lg:max-w-xl overflow-y-auto max-h-[92dvh] top-[4dvh] translate-y-0">
             <Form className="flex flex-col gap-4">
               <DialogHeader>
                 <DialogTitle>

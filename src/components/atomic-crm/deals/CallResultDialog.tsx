@@ -39,7 +39,7 @@ export const CallResultDialog = ({
   onClose: () => void;
 }) => (
   <Dialog open={deal != null} onOpenChange={(isOpen) => !isOpen && onClose()}>
-    <DialogContent className="max-h-9/10 overflow-y-auto">
+    <DialogContent className="max-h-[92dvh] overflow-y-auto">
       {deal && <CallResultForm deal={deal} onClose={onClose} />}
     </DialogContent>
   </Dialog>

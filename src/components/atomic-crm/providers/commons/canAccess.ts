@@ -13,6 +13,7 @@ export type WorkingRole =
   | "office_head"
   | "manager"
   | "designer"
+  | "designer_sender"
   | "shop_typography"
   | "shop_wide_format"
   | "shop_signs"
@@ -59,6 +60,15 @@ export const hasSalesRole = (roles?: WorkingRole[]) =>
 
 export const hasDesignerRole = (roles?: WorkingRole[]) =>
   roles == null || holds(roles, "designer");
+
+/**
+ * Who sends a part of a deal to a workshop: the sales people, and a designer who was given the
+ * permission. The server checks the same rule.
+ */
+export const canDispatch = (roles?: WorkingRole[]) =>
+  roles == null ||
+  hasSalesRole(roles) ||
+  (holds(roles, "designer") && holds(roles, "designer_sender"));
 
 export const hasInstallerRole = (roles?: WorkingRole[]) =>
   roles == null || holds(roles, "installer");

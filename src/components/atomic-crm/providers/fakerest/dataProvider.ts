@@ -431,6 +431,18 @@ export const createDataProvider = ({
     removeDealMaterial: async () => {
       throw new DealCommandError("not_available_in_demo");
     },
+    saveDealPart: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    setPaymentReminder: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    deleteDealPart: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    setInstallInfo: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
     transitionOrder: async (): Promise<OrderTransitionResult> => {
       throw new DealCommandError("not_available_in_demo");
     },

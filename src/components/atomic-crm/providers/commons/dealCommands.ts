@@ -147,3 +147,20 @@ export type FinanceSummaryArgs = {
   closingFrom: string | null;
   closingTo: string | null;
 };
+
+export type SaveDealPartParams = {
+  dealId: Identifier;
+  /** null adds a new part */
+  id?: Identifier | null;
+  name?: string;
+  approved?: boolean;
+  clientLayout?: boolean;
+};
+
+export type InstallInfoParams = {
+  dealId: Identifier;
+  address?: string;
+  when?: string;
+  contactName?: string;
+  contactPhone?: string;
+};

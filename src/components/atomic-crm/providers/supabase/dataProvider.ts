@@ -38,6 +38,8 @@ import {
   type OrderTransitionResult,
   type PaymentParams,
   type SaveLeadPartnerParams,
+  type InstallInfoParams,
+  type SaveDealPartParams,
   type SaveLeadSourceParams,
   type SavedLeadPartner,
   type SendToWorkshopParams,
@@ -383,6 +385,45 @@ const getDataProviderWithCustomMethods = () => {
         p_name: params.kind === "file" ? params.file.name : null,
         p_size: params.kind === "file" ? params.file.size : null,
         p_mime_type: params.kind === "file" ? params.file.type : null,
+      });
+    },
+    async saveDealPart({
+      dealId,
+      id,
+      name,
+      approved,
+      clientLayout,
+    }: SaveDealPartParams) {
+      return callCommand("save_deal_part", {
+        p_deal_id: dealId,
+        p_id: id ?? null,
+        p_name: name ?? null,
+        p_approved: approved ?? null,
+        p_client_layout: clientLayout ?? null,
+      });
+    },
+    async setPaymentReminder(dealId: Identifier, dueAt: string) {
+      return callCommand("set_payment_reminder", {
+        p_deal_id: dealId,
+        p_due_at: dueAt,
+      });
+    },
+    async deleteDealPart(id: Identifier) {
+      return callCommand("delete_deal_part", { p_id: id });
+    },
+    async setInstallInfo({
+      dealId,
+      address,
+      when,
+      contactName,
+      contactPhone,
+    }: InstallInfoParams) {
+      return callCommand("set_install_info", {
+        p_deal_id: dealId,
+        p_address: address ?? null,
+        p_when: when ?? null,
+        p_contact_name: contactName ?? null,
+        p_contact_phone: contactPhone ?? null,
       });
     },
     async removeDealMaterial(id: Identifier) {

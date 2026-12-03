@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  getDesignSteps,
+  isDesignStage,
+  missingInstallFields,
+  summarizeParts,
+} from "./designFlow";
+
+const designer = { canSell: false, canDesign: true };
+const manager = { canSell: true, canDesign: false };
+
+describe("getDesignSteps", () => {
+  it("leads the designer through the stages: take, layout ready, approval, approved", () => {
+    expect(getDesignSteps("design-task", designer).map((s) => s.to)).toEqual([
+      "design-in-progress",
+    ]);
+    expect(
+      getDesignSteps("design-in-progress", designer).map((s) => s.to),
+    ).toEqual(["design-ready"]);
+    expect(getDesignSteps("design-ready", designer).map((s) => s.to)).toEqual([
+      "approval",
+      "design-in-progress",
+    ]);
+    expect(getDesignSteps("approval", designer).map((s) => s.to)).toEqual([
+      "approved",
+      "design-in-progress",
+    ]);
+  });
+
+  it("makes the usual next step the main button", () => {
+    const steps = getDesignSteps("design-ready", designer);
+
+    expect(steps.filter((step) => step.main).map((s) => s.to)).toEqual([
+      "approval",
+    ]);
+  });
+
+  it("lets only the sales people put the task for the designer", () => {
+    expect(getDesignSteps("order", manager).map((s) => s.to)).toEqual([
+      "design-task",
+    ]);
+    expect(getDesignSteps("order", designer)).toEqual([]);
+  });
+
+  it("gives nobody a button outside the design", () => {
+    expect(getDesignSteps("processing", manager)).toEqual([]);
+    expect(getDesignSteps("won", manager)).toEqual([]);
+    expect(
+      getDesignSteps("design-task", { canSell: false, canDesign: false }),
+    ).toEqual([]);
+  });
+});
+
+describe("isDesignStage", () => {
+  it("knows the five design stages", () => {
+    expect(isDesignStage("approval")).toBe(true);
+    expect(isDesignStage("order")).toBe(false);
+  });
+});
+
+describe("summarizeParts", () => {
+  it("counts the approved parts", () => {
+    expect(
+      summarizeParts([
+        { approved: true },
+        { approved: false },
+        { approved: true },
+      ]),
+    ).toEqual({ total: 3, approved: 2 });
+    expect(summarizeParts([])).toEqual({ total: 0, approved: 0 });
+  });
+});
+
+describe("missingInstallFields", () => {
+  it("lists the empty fields of the installation data, blank ones included", () => {
+    expect(
+      missingInstallFields({
+        install_address: "ул. Ленина, 5",
+        install_when: "  ",
+        install_contact_name: null,
+      }),
+    ).toEqual([
+      "install_when",
+      "install_contact_name",
+      "install_contact_phone",
+    ]);
+    expect(
+      missingInstallFields({
+        install_address: "a",
+        install_when: "b",
+        install_contact_name: "c",
+        install_contact_phone: "d",
+      }),
+    ).toEqual([]);
+  });
+});

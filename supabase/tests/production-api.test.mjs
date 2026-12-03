@@ -199,15 +199,13 @@ describe("send_to_workshop", () => {
     );
   });
 
-  it("accepts a typography task without any material, but not wide format printing or signs", async () => {
+  it("accepts a task of every workshop without any file: the workshops have other sources too", async () => {
     const deal = await orderDeal("no materials");
-    const typography = await handoff(users.m1.token, deal);
-    assert.equal(typography.status, 200, JSON.stringify(typography.body));
-    for (const shop of ["wide-format", "signs"]) {
+    for (const shop of ["typography", "wide-format", "signs"]) {
       const res = await sendTo(users.m1.token, deal.deal_id, shop);
-      assert.equal(res.status, 422, shop);
-      assert.match(JSON.stringify(res.body), /file_required/);
-      assert.equal(await getOrder(deal.deal_id, shop), undefined, shop);
+      assert.equal(res.status, 200, `${shop}: ${JSON.stringify(res.body)}`);
+      const order = await getOrder(deal.deal_id, shop);
+      assert.equal(order.files_count, 0, shop);
     }
   });
 
@@ -356,54 +354,73 @@ describe("send_to_workshop", () => {
     assert.equal(moved.status, 200);
   });
 
-  it("asks for the moment of the task 'get the payment' while the deal is not paid in full, and reuses the task", async () => {
+  it("asks nothing about the payment when a part is sent, and keeps the reminder in the hands of the manager", async () => {
     const deal = await orderDeal("payment task");
-    const without = await handoff(users.m1.token, deal, {
+    const free = await handoff(users.m1.token, deal, {
       p_payment_due_at: null,
     });
-    assert.equal(without.status, 422);
-    assert.match(JSON.stringify(without.body), /payment_due_required/);
-    assert.equal(await getOrder(deal.deal_id), undefined);
-
-    const due = inDays(2);
-    const first = await handoff(users.m1.token, deal, {
-      p_payment_due_at: due,
-    });
-    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal(free.status, 200, JSON.stringify(free.body));
     const tasks = async () =>
       (
         await rest(
           SECRET,
           "GET",
-          `/rest/v1/tasks?deal_id=eq.${deal.deal_id}&type=eq.payment`,
+          `/rest/v1/tasks?deal_id=eq.${deal.deal_id}&type=eq.payment&done_date=is.null`,
         )
       ).body;
+    assert.deepEqual(
+      await tasks(),
+      [],
+      "no task unless the manager asks for it",
+    );
+
+    const due = inDays(2);
+    const set = await rpc(users.m1.token, "set_payment_reminder", {
+      p_deal_id: deal.deal_id,
+      p_due_at: due,
+    });
+    assert.equal(set.status, 200, JSON.stringify(set.body));
     assert.equal((await tasks()).length, 1);
     assert.equal(new Date((await tasks())[0].due_date).toISOString(), due);
 
-    // the next sending reuses the task, without asking again, and may move its date
-    const path = `${deal.deal_id}/${RUN}-signs.txt`;
-    await upload(users.m1.token, path);
-    const second = await sendTo(users.m1.token, deal.deal_id, "signs", {
-      p_payment_due_at: null,
-      p_files: [{ path, name: "signs.txt" }],
-    });
-    assert.equal(second.status, 200, JSON.stringify(second.body));
-    assert.equal((await tasks()).length, 1);
+    // a repeat moves the date of the same task
     const later = inDays(5);
-    const third = await sendTo(users.m1.token, deal.deal_id, "typography", {
-      p_reorder: true,
-      p_payment_due_at: later,
+    await rpc(users.m1.token, "set_payment_reminder", {
+      p_deal_id: deal.deal_id,
+      p_due_at: later,
     });
-    assert.equal(third.status, 200, JSON.stringify(third.body));
     const open = await tasks();
     assert.equal(open.length, 1);
     assert.equal(new Date(open[0].due_date).toISOString(), later);
+
+    // a moment given with the sending does the same
+    const third = await sendTo(users.m1.token, deal.deal_id, "signs", {
+      p_payment_due_at: inDays(7),
+    });
+    assert.equal(third.status, 200, JSON.stringify(third.body));
+    assert.equal((await tasks()).length, 1);
+
+    const noDate = await rpc(users.m1.token, "set_payment_reminder", {
+      p_deal_id: deal.deal_id,
+      p_due_at: null,
+    });
+    assert.equal(noDate.status, 422);
+    for (const key of ["shop", "nobody"]) {
+      const denied = await rpc(users[key].token, "set_payment_reminder", {
+        p_deal_id: deal.deal_id,
+        p_due_at: due,
+      });
+      assert.equal(denied.status, 403, key);
+    }
   });
 
   it("closes the reminder when the deal is paid in full, with a record in the history", async () => {
     const deal = await orderDeal("paid in full");
     await handoff(users.m1.token, deal);
+    await rpc(users.m1.token, "set_payment_reminder", {
+      p_deal_id: deal.deal_id,
+      p_due_at: inDays(2),
+    });
     const open = await rest(
       SECRET,
       "GET",
@@ -444,20 +461,9 @@ describe("send_to_workshop", () => {
       "GET",
       `/rest/v1/deal_stage_history?deal_id=eq.${deal.deal_id}&event=eq.payment_due&order=id`,
     );
-    assert.equal(history.body.length, 2);
-    assert.match(history.body[1].reason, /Полная оплата/);
-
-    // a deal that is paid in full is sent without the reminder
-    const paid = await orderDeal("already paid");
-    await rpc(users.m1.token, "register_payment", {
-      p_deal_id: paid.deal_id,
-      p_kind: "payment",
-      p_amount: 100000,
-    });
-    const free = await handoff(users.m1.token, paid, {
-      p_payment_due_at: null,
-    });
-    assert.equal(free.status, 200, JSON.stringify(free.body));
+    // the task was put with the sending, its date was moved, the full payment closed it
+    assert.equal(history.body.length, 3);
+    assert.match(history.body[2].reason, /Полная оплата/);
   });
 
   it("keeps the deal on the board after the sending, finished only when every task is ready", async () => {
@@ -619,9 +625,9 @@ describe("the workshop", () => {
     assert.equal(head.body.length, 1);
   });
 
-  it("is moved only by the people of its workshop, next to the owner who holds every role", async () => {
+  it("is moved by the people of its workshop and by the sales people, not by the other workshops", async () => {
     const { orderId } = await orderInWorkshop("who moves");
-    for (const key of ["m1", "nobody", "boss"]) {
+    for (const key of ["nobody", "boss"]) {
       const res = await moveOrder(users[key].token, orderId, "ready", 1);
       assert.equal(res.status, 403, key);
     }
@@ -744,6 +750,29 @@ describe("ready order and the pinned notification", () => {
     });
     assert.equal(won.status, 200, JSON.stringify(won.body));
     assert.equal((await getDeal(dealId)).stage, "won");
+  });
+});
+
+describe("a manager who moves the task of a workshop", () => {
+  it("marks it ready without a notification to himself, and the other managers are told", async () => {
+    const { orderId } = await orderInWorkshop("manager moves");
+    const res = await moveOrder(users.m1.token, orderId, "ready", 1);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.stage, "ready");
+    assert.equal(res.body.notified, false);
+    assert.deepEqual(await notificationsOf(orderId), []);
+
+    // a colleague who is not the responsible manager moves it: the responsible one is told
+    const other = await orderInWorkshop("colleague moves");
+    const byColleague = await moveOrder(
+      users.m2.token,
+      other.orderId,
+      "ready",
+      1,
+    );
+    assert.equal(byColleague.status, 200, JSON.stringify(byColleague.body));
+    assert.equal(byColleague.body.notified, true);
+    assert.equal((await notificationsOf(other.orderId)).length, 1);
   });
 });
 
