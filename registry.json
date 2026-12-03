@@ -740,6 +740,26 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/design/designFlow.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/InstallInfoDialog.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/InstallInfoBlock.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/DesignActions.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/DealParts.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/useDealBoardCommands.tsx",
           "type": "registry:component"
         },
@@ -785,6 +805,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/boardLayout.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/PaymentReminder.tsx",
           "type": "registry:component"
         },
         {
