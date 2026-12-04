@@ -101,6 +101,9 @@ create table public.deals (
     install_when text,
     install_contact_name text,
     install_contact_phone text,
+    -- The agreed day and hour of the installation (an approximate date is required to send a deal to the wide-format or signs workshop)
+    install_date date,
+    install_time time without time zone,
     -- Installation: null means "to plan"; an installer takes the job (planned) and finishes it (done)
     install_status text,
     installer_id bigint,

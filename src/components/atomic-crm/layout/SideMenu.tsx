@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  CheckCircle2,
   CheckSquare,
   Factory,
   HardHat,
@@ -42,6 +43,12 @@ const SALES_ITEMS: MenuItem[] = [
     labelKey: "crm.menu.sales",
     icon: KanbanSquare,
     match: "/deals/*",
+  },
+  {
+    to: "/completed",
+    labelKey: "crm.menu.completed",
+    icon: CheckCircle2,
+    match: "/completed/*",
   },
   {
     to: "/analytics",

@@ -49,6 +49,7 @@ import { DealParts } from "../design/DealParts";
 import { DealResponsible } from "./DealResponsible";
 import { DesignActions } from "../design/DesignActions";
 import { InstallInfoBlock } from "../design/InstallInfoBlock";
+import { dealNeedsInstall } from "../design/designFlow";
 import { DealWorkshops } from "../workshops/DealWorkshops";
 import {
   findDealLabel,
@@ -269,7 +270,12 @@ const DealShowContent = () => {
                 canDesign={canDesign}
               />
               <DealParts dealId={record.id} canEdit={canSell || canDesign} />
-              <InstallInfoBlock deal={record} canEdit={canSell || canDesign} />
+              {dealNeedsInstall(record) && (
+                <InstallInfoBlock
+                  deal={record}
+                  canEdit={canSell || canDesign}
+                />
+              )}
             </div>
           )}
 

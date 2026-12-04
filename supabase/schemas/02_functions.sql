@@ -738,6 +738,8 @@ begin
      or new.install_when is distinct from old.install_when
      or new.install_contact_name is distinct from old.install_contact_name
      or new.install_contact_phone is distinct from old.install_contact_phone
+     or new.install_date is distinct from old.install_date
+     or new.install_time is distinct from old.install_time
      or new.install_status is distinct from old.install_status
      or new.installer_id is distinct from old.installer_id
      or new.install_planned_at is distinct from old.install_planned_at
@@ -1743,7 +1745,7 @@ $$;
 
 -- Sends a part of the deal to one workshop: a copy of the card with its own task and materials.
 -- A repeated request for the same workshop answers with the same task; p_reorder adds a further one.
-CREATE OR REPLACE FUNCTION "public"."send_to_workshop"("p_deal_id" bigint, "p_shop" "text", "p_product_name" "text", "p_instructions" "text" DEFAULT NULL::"text", "p_due_date" "date" DEFAULT NULL::"date", "p_one_c_number" "text" DEFAULT NULL::"text", "p_files" "jsonb" DEFAULT '[]'::"jsonb", "p_links" "jsonb" DEFAULT '[]'::"jsonb", "p_payment_due_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_reorder" boolean DEFAULT false, "p_request_key" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."send_to_workshop"("p_deal_id" bigint, "p_shop" "text", "p_product_name" "text", "p_instructions" "text" DEFAULT NULL::"text", "p_due_date" "date" DEFAULT NULL::"date", "p_one_c_number" "text" DEFAULT NULL::"text", "p_files" "jsonb" DEFAULT '[]'::"jsonb", "p_links" "jsonb" DEFAULT '[]'::"jsonb", "p_payment_due_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_reorder" boolean DEFAULT false, "p_request_key" "text" DEFAULT NULL::"text", "p_install_date" "date" DEFAULT NULL::"date") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -1810,6 +1812,13 @@ begin
   if length(coalesce(v_instructions, '')) > 4000 or length(coalesce(v_one_c, '')) > 40 then
     raise exception 'text_too_long' using errcode = 'PT422';
   end if;
+  -- What is mounted needs an approximate day: the printing-only typography is picked up and needs none
+  if p_shop <> 'typography' and p_install_date is null and v_deal.install_date is null then
+    raise exception 'install_date_required' using errcode = 'PT422';
+  end if;
+  if p_install_date is not null and p_install_date not between '2000-01-01' and '2100-12-31' then
+    raise exception 'invalid_date' using errcode = 'PT422';
+  end if;
   if jsonb_typeof(v_files) <> 'array' or jsonb_typeof(v_links) <> 'array'
      or jsonb_array_length(v_files) > 30 or jsonb_array_length(v_links) > 30 then
     raise exception 'invalid_materials' using errcode = 'PT422';
@@ -1869,6 +1878,9 @@ begin
 
   -- The deal card stays where it is: it only gets the mark "sent to production"
   update public.deals set sent_to_production_at = coalesce(sent_to_production_at, now()), updated_at = now() where id = p_deal_id;
+  if p_install_date is not null and p_shop <> 'typography' then
+    update public.deals set install_date = p_install_date where id = p_deal_id;
+  end if;
   -- A new item to mount after the installation was finished: the job is open again, the rest stays in the same job
   if v_order.delivery = 'install' and v_deal.install_status = 'done' then
     update public.deals set install_status = 'to-plan', installer_id = null, install_planned_at = null where id = p_deal_id;
@@ -2056,7 +2068,7 @@ end;
 $$;
 
 -- Where, when and with whom the installation is agreed. Every field may stay empty: the installer sees what is missing.
-CREATE OR REPLACE FUNCTION "public"."set_install_info"("p_deal_id" bigint, "p_address" "text" DEFAULT NULL::"text", "p_when" "text" DEFAULT NULL::"text", "p_contact_name" "text" DEFAULT NULL::"text", "p_contact_phone" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."set_install_info"("p_deal_id" bigint, "p_address" "text" DEFAULT NULL::"text", "p_when" "text" DEFAULT NULL::"text", "p_contact_name" "text" DEFAULT NULL::"text", "p_contact_phone" "text" DEFAULT NULL::"text", "p_date" "date" DEFAULT NULL::"date", "p_time" time without time zone DEFAULT NULL::time without time zone) RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -2075,6 +2087,9 @@ begin
           or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
+  if p_date is not null and p_date not between '2000-01-01' and '2100-12-31' then
+    raise exception 'invalid_date' using errcode = 'PT422';
+  end if;
   if length(coalesce(p_address, '')) > 300 or length(coalesce(p_when, '')) > 200
      or length(coalesce(p_contact_name, '')) > 120 or length(coalesce(p_contact_phone, '')) > 60 then
     raise exception 'text_too_long' using errcode = 'PT422';
@@ -2084,6 +2099,8 @@ begin
         install_when = nullif(btrim(coalesce(p_when, '')), ''),
         install_contact_name = nullif(btrim(coalesce(p_contact_name, '')), ''),
         install_contact_phone = nullif(btrim(coalesce(p_contact_phone, '')), ''),
+        install_date = p_date,
+        install_time = case when p_date is null then null else p_time end,
         updated_at = now()
     where id = p_deal_id;
   perform private.log_deal_event(p_deal_id, 'install_info', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
@@ -2355,6 +2372,8 @@ begin
           'install_status', coalesce(d.install_status, 'to-plan'),
           'install_address', d.install_address,
           'install_when', d.install_when,
+          'install_date', d.install_date,
+          'install_time', d.install_time,
           'install_contact_name', d.install_contact_name,
           'install_contact_phone', d.install_contact_phone,
           'installer_id', d.installer_id,
@@ -2704,4 +2723,19 @@ begin
       || coalesce(to_char(p_planned_at at time zone 'Europe/Moscow', v_fmt), 'не назначена'));
   return jsonb_build_object('deal_id', p_deal_id, 'planned_at', p_planned_at, 'replayed', false);
 end;
+$$;
+
+-- The numbers over the board: how many open deals sit in every stage and for what amount. It runs with the rights of the
+-- caller, so a person sees the numbers of the deals the person may see.
+CREATE OR REPLACE FUNCTION "public"."deals_stage_summary"() RETURNS jsonb
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('stage', s.stage, 'count', s.cnt, 'amount', s.amount) order by s.stage), '[]'::jsonb)
+  from (
+    select d.stage, count(*)::int as cnt, coalesce(sum(d.amount), 0)::bigint as amount
+    from public.deals d
+    where d.archived_at is null
+    group by d.stage
+  ) s
 $$;

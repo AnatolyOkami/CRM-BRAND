@@ -52,6 +52,7 @@ const send = async (dealId, shop, name = "Позиция") => {
     p_shop: shop,
     p_product_name: name,
     p_reorder: true,
+    p_install_date: shop === "typography" ? null : "2026-12-20",
   });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.order_id;
@@ -466,5 +467,105 @@ describe("the finish of a deal by the manager", () => {
     const res = await finish(ordered.body.deal_id);
     assert.equal(res.status, 422);
     assert.match(JSON.stringify(res.body), /won_requires_full_payment/);
+  });
+});
+
+describe("the installation date", () => {
+  const sendRaw = (dealId, shop, extra = {}) =>
+    rpc(users.m1.token, "send_to_workshop", {
+      p_deal_id: dealId,
+      p_shop: shop,
+      p_product_name: "Вывеска",
+      ...extra,
+    });
+
+  it("requires an approximate date for the wide format and the signs, none for the typography", async () => {
+    const deal = await orderDeal("date required");
+
+    const noDate = await sendRaw(deal.deal_id, "signs");
+    assert.equal(noDate.status, 422);
+    assert.match(JSON.stringify(noDate.body), /install_date_required/);
+
+    const typography = await sendRaw(deal.deal_id, "typography");
+    assert.equal(typography.status, 200, JSON.stringify(typography.body));
+
+    const withDate = await sendRaw(deal.deal_id, "signs", {
+      p_install_date: "2026-12-20",
+    });
+    assert.equal(withDate.status, 200, JSON.stringify(withDate.body));
+    assert.equal((await getDeal(deal.deal_id)).install_date, "2026-12-20");
+  });
+
+  it("does not ask the date again once the installation date of the deal is agreed", async () => {
+    const deal = await orderDeal("date known");
+    const info = await rpc(users.m1.token, "set_install_info", {
+      p_deal_id: deal.deal_id,
+      p_date: "2026-12-22",
+      p_time: "14:30",
+    });
+    assert.equal(info.status, 200, JSON.stringify(info.body));
+
+    const res = await sendRaw(deal.deal_id, "wide-format");
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const stored = await getDeal(deal.deal_id);
+    assert.equal(stored.install_date, "2026-12-22");
+    assert.equal(stored.install_time, "14:30:00");
+  });
+
+  it("keeps the date and the hour of the installation, drops the hour when the date is cleared, refuses a silly year", async () => {
+    const deal = await orderDeal("date edit");
+    await rpc(users.m1.token, "set_install_info", {
+      p_deal_id: deal.deal_id,
+      p_date: "2026-12-22",
+      p_time: "09:00",
+    });
+    const cleared = await rpc(users.m1.token, "set_install_info", {
+      p_deal_id: deal.deal_id,
+      p_time: "09:00",
+    });
+    assert.equal(cleared.status, 200);
+    const stored = await getDeal(deal.deal_id);
+    assert.equal(stored.install_date, null);
+    assert.equal(stored.install_time, null);
+
+    const silly = await rpc(users.m1.token, "set_install_info", {
+      p_deal_id: deal.deal_id,
+      p_date: "1900-01-01",
+    });
+    assert.equal(silly.status, 422);
+    assert.match(JSON.stringify(silly.body), /invalid_date/);
+  });
+
+  it("does not let a client write the date directly", async () => {
+    const deal = await orderDeal("date direct");
+    const res = await rest(
+      users.m1.token,
+      "PATCH",
+      `/rest/v1/deals?id=eq.${deal.deal_id}`,
+      { install_date: "2026-12-30" },
+    );
+    assert.ok([403, 400].includes(res.status), JSON.stringify(res.body));
+    assert.equal((await getDeal(deal.deal_id)).install_date, null);
+  });
+});
+
+describe("the summary of the deals by stage", () => {
+  it("counts the open deals of a stage and sums their amount", async () => {
+    const before = await rpc(users.m1.token, "deals_stage_summary", {});
+    assert.equal(before.status, 200, JSON.stringify(before.body));
+    const row = (rows, stage) =>
+      rows.find((entry) => entry.stage === stage) ?? { count: 0, amount: 0 };
+
+    await orderDeal("summary");
+    const after = await rpc(users.m1.token, "deals_stage_summary", {});
+
+    assert.equal(
+      row(after.body, "order").count,
+      row(before.body, "order").count + 1,
+    );
+    assert.equal(
+      Number(row(after.body, "order").amount),
+      Number(row(before.body, "order").amount) + 50000,
+    );
   });
 });

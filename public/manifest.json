@@ -1,6 +1,6 @@
 {
-  "short_name": "Atomic CRM",
-  "name": "Atomic CRM",
+  "short_name": "CRM",
+  "name": "CRM Наружная реклама",
   "icons": [
     {
       "src": "favicon.ico",
@@ -10,12 +10,14 @@
     {
       "src": "appIcon/192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any"
     },
     {
       "src": "appIcon/512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any"
     },
     {
       "purpose": "maskable",
@@ -66,9 +68,13 @@
       "type": "image/png"
     }
   ],
-  "start_url": ".",
+  "start_url": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "orientation": "any",
+  "theme_color": "#18181b",
+  "background_color": "#ffffff",
+  "lang": "ru",
+  "id": "./",
+  "scope": "./",
+  "description": "CRM для рекламной компании: продажи, производство, монтаж"
 }

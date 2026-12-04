@@ -68,6 +68,7 @@ export const retiredDealStages = [
 export const defaultDealPipelineStatuses = ["won"];
 
 export const defaultDealCategories = [
+  { value: "polygraphy", label: "Полиграфия" },
   { value: "banner", label: "Баннер" },
   { value: "signboard", label: "Вывеска" },
   { value: "lightbox", label: "Световой короб" },

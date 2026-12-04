@@ -58,6 +58,7 @@ const send = (token, dealId, shop = "typography") =>
     p_deal_id: dealId,
     p_shop: shop,
     p_product_name: "Баннер",
+    p_install_date: shop === "typography" ? null : "2026-12-20",
   });
 
 describe("the moves of a designer", () => {

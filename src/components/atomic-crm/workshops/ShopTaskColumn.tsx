@@ -125,7 +125,7 @@ export const ShopTaskColumn = ({
   );
 };
 
-const TaskCard = ({ order }: { order: ProductionOrder }) => {
+export const TaskCard = ({ order }: { order: ProductionOrder }) => {
   const translate = useTranslate();
   const late = isOrderLate(order);
   const assignee = useGetSalesName(order.assignee_id ?? undefined, {

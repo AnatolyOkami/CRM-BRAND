@@ -594,6 +594,7 @@ export const englishCrmMessages = {
       users: "Users",
       production: "Production",
       analytics: "Analytics",
+      completed: "Completed",
       lead_intake: "Sources and partners",
       installation: "Installation",
       settings: "Settings",
@@ -648,6 +649,8 @@ export const englishCrmMessages = {
     },
     production: {
       title: "Production",
+      back_to_work: "Back to work",
+      mark_ready: "Mark ready",
       empty_column: "No orders",
       customer: "Customer",
       move_to: "Move to",
@@ -826,6 +829,9 @@ export const englishCrmMessages = {
         won_requires_ready_order:
           "A deal is won after its production order is ready.",
         order_stage_required: 'A deal can be sent to a workshop from "Order".',
+        install_date_required:
+          "Set an approximate installation date for this workshop.",
+        invalid_date: "Check the date: it looks implausible.",
         file_required:
           "This workshop needs the file with the sizes and the specification.",
         payment_due_required:
@@ -994,6 +1000,21 @@ export const englishCrmMessages = {
       add: "Add a part",
       delete: "Delete the part",
     },
+    completed: {
+      title: "Completed orders",
+      hint: "The installation is done or the deal is closed. Open the chronicle: what was produced, when it was mounted, who wrote what.",
+      empty: "No completed orders yet.",
+      mounted: "Mounted",
+      closed: "Deal completed",
+      open_deal: "Open the deal",
+      ready: "ready",
+      chronicle: "Order chronicle",
+      unknown_author: "Employee",
+      for_installer: "for the installer",
+      order_sent: "%{shop}: sent to work, %{product}",
+      order_ready: "%{shop}: ready, %{product}",
+      order_back: "%{shop}: taken back to work, %{product}",
+    },
     install: {
       title: "Installation data",
       reminder_title: "Clarify the installation data",
@@ -1001,12 +1022,16 @@ export const englishCrmMessages = {
       reminder_hint:
         "Ask the customer where and when the installation suits and whom to contact. The fields may stay empty.",
       address: "Address",
-      when: "Convenient date and time",
-      when_placeholder: "For example: Wednesday after 3 pm",
+      when: "Installation date and time",
+      date: "Installation date",
+      time: "Installation time",
+      address_placeholder: "Start typing: street, house, town",
+      address_none: "Nothing found: type the address by hand.",
+      contact_placeholder: "Find in the CRM or type a new one",
+      phone_placeholder: "Find in the CRM or type a number",
       contact_name: "Contact person",
       contact_phone: "Phone",
       missing: "not set",
-      edit: "Edit",
       save: "Save",
       later: "I will fill it in later",
       saved: "Installation data saved",
@@ -1032,6 +1057,8 @@ export const englishCrmMessages = {
       open_deal: "Open the deal",
     },
     send_dialog: {
+      install_date: "Approximate installation date",
+      install_date_required: "Set an approximate installation date",
       title: 'Send to "%{shop}"',
       title_reorder: 'Re-order for "%{shop}"',
       comment: "Comment for the workshop",

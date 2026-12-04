@@ -8,6 +8,7 @@ import type { CrmDataProvider } from "../providers/types";
 import type { Deal } from "../types";
 import { describeCommandError, planMove } from "./boardUtils";
 import { CallResultDialog } from "./CallResultDialog";
+import { dealNeedsInstall } from "../design/designFlow";
 import { InstallInfoDialog } from "../design/InstallInfoDialog";
 import { LostReasonDialog } from "./LostReasonDialog";
 
@@ -142,7 +143,9 @@ export const useDealBoardCommands = (): {
             beforeDealId: options.beforeDealId,
           });
         }, "crm.board.moved").then((ok) => {
-          if (ok && toStage === "approval") setPendingInstall(deal);
+          if (ok && toStage === "approval" && dealNeedsInstall(deal)) {
+            setPendingInstall(deal);
+          }
         });
         return;
       case "move":
@@ -156,7 +159,12 @@ export const useDealBoardCommands = (): {
             }),
           options.sameColumnReorder ? undefined : "crm.board.moved",
         ).then((ok) => {
-          if (ok && toStage === "approval" && !options.sameColumnReorder) {
+          if (
+            ok &&
+            toStage === "approval" &&
+            !options.sameColumnReorder &&
+            dealNeedsInstall(deal)
+          ) {
             setPendingInstall(deal);
           }
         });

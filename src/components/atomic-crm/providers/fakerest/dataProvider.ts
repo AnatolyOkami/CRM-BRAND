@@ -453,6 +453,7 @@ export const createDataProvider = ({
     addOrderNote: async () => {
       throw new DealCommandError("not_available_in_demo");
     },
+    getStageSummary: async () => [],
     listInstallationJobs: async () => [],
     setInstallDate: async () => {
       throw new DealCommandError("not_available_in_demo");

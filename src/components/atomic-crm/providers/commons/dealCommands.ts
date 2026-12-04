@@ -108,6 +108,8 @@ export type SendToWorkshopParams = {
   paymentDueAt?: string | null;
   /** True adds a further task to a workshop that already has one */
   reorder?: boolean;
+  /** Approximate installation day (YYYY-MM-DD): required for the wide format and signs workshops */
+  installDate?: string | null;
   requestKey?: string;
 };
 
@@ -164,6 +166,9 @@ export type InstallInfoParams = {
   when?: string;
   contactName?: string;
   contactPhone?: string;
+  /** The agreed day (YYYY-MM-DD) and hour (HH:MM) of the installation */
+  date?: string | null;
+  time?: string | null;
 };
 
 export type SetResponsibleParams = {

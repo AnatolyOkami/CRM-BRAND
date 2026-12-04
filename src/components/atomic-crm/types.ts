@@ -147,6 +147,8 @@ export type Deal = {
   // What is agreed about the installation: every field may be empty
   install_address?: string | null;
   install_when?: string | null;
+  install_date?: string | null;
+  install_time?: string | null;
   install_contact_name?: string | null;
   install_contact_phone?: string | null;
   /** null means "to plan" */
@@ -233,6 +235,8 @@ export type InstallJob = {
   install_status: InstallStatus;
   install_address: string | null;
   install_when: string | null;
+  install_date: string | null;
+  install_time: string | null;
   install_contact_name: string | null;
   install_contact_phone: string | null;
   installer_id: Identifier | null;
@@ -398,6 +402,16 @@ export type DealStageHistory = {
   to_sales_id: Identifier | null;
   changed_by: Identifier | null;
   reason: string | null;
+  created_at: string;
+} & Pick<RaRecord, "id">;
+
+/** One step of a workshop task: sent (created) or moved between in-progress and ready. */
+export type OrderStageHistory = {
+  order_id: Identifier;
+  event: "created" | "stage";
+  from_stage: ProductionStage | null;
+  to_stage: ProductionStage | null;
+  changed_by: Identifier | null;
   created_at: string;
 } & Pick<RaRecord, "id">;
 
@@ -587,4 +601,11 @@ export type FinanceSummary = {
   paid: number;
   remaining: number;
   overpaid: number;
+};
+
+/** The numbers of one stage over the board: the open deals and their amount. */
+export type StageSummaryRow = {
+  stage: string;
+  count: number;
+  amount: number;
 };

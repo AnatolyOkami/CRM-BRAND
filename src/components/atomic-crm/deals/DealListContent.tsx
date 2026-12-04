@@ -16,6 +16,7 @@ import {
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { InstallColumn } from "../installation/InstallColumn";
 import { jobsOf, parseInstallDroppableId } from "../installation/installJobs";
+import { StageSummary } from "./StageSummary";
 import { useInstallActions } from "../installation/useInstallActions";
 import { useInstallationJobs } from "../installation/useInstallation";
 import { OrderDialog } from "../production/OrderDialog";
@@ -152,6 +153,7 @@ export const UnifiedBoard = ({
 
   return (
     <>
+      {viewer.canSell && <StageSummary />}
       <DragDropContext onDragEnd={onDragEnd}>
         <BoardScroller
           groups={groups.map((group) => ({

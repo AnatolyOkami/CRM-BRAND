@@ -96,3 +96,31 @@
   every workshop task ready, the deal paid in full (the amount has to be set), the installation done when something
   is mounted, every pickup task handed over. The deal page shows what is left ("Завершение заказа").
 - Migration: `20261205090000_installation_pickup_finish.sql`.
+
+## Round "R": installation data, completed orders, polygraphy, summary, phone app
+
+- **Installation data edits in place.** The "Edit" button is gone: a click on the address, the date and time, the
+  contact person or the phone opens a small editor right there (`design/InstallInfoBlock.tsx`). The address is typed
+  by hand and suggested from OpenStreetMap's Nominatim, limited to the Krasnodar region (Novorossiysk and the nearby
+  towns; no key is needed, the typed text goes to that public service; if it is unreachable the field still takes a
+  hand-typed address). The contact person and the phone are found among the contacts of the CRM or typed new (a
+  designer has no access to contacts and types by hand). The date and the time use the native small calendar and
+  clock. The same editors are in the reminder dialog at the approval.
+- **Date of the installation.** `deals.install_date` and `deals.install_time` (set by `set_install_info`; the free text
+  `install_when` of old deals is still shown when there is no date). The wide format and the signs workshops need an
+  approximate date to send a task (`send_to_workshop(..., p_install_date)`, error `install_date_required`, not asked
+  again when the deal already has a date); the typography needs none.
+- **Print-only deals need no installation.** A deal whose products are only "Полиграфия" shows no installation block
+  and does not ask for the installation data (`dealNeedsInstall`). The typography task is picked up; the workshop
+  drags it to "Готово" and the manager finishes the deal after the handover.
+- **Product "Полиграфия"** is added to the product list; a configuration saved before it existed gets it too
+  (`normalizeDealCategories`).
+- **Completed orders** (`/completed`, menu "Завершённые"): the deals whose installation is done or that are won, with
+  the chronicle: stages, every workshop step (sent, ready, taken back), the installation, the handover, and every
+  comment of every employee, with the exact moments and authors.
+- **Summary of the deals by stage** at the top of the board for the sales roles (`deals_stage_summary`, open deals only,
+  refreshed every 30 s).
+- **Phone.** The production has its own mobile page (big "Готово" button per task, tabs "В работе / Готово"). The app is
+  installable ("add to home screen") with the name "CRM Наружная реклама", full-screen standalone, safe areas of the
+  notch and the home bar respected; every role lands on its own screen.
+- Migration: `20261206090000_install_date_and_stage_summary.sql`.
