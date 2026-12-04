@@ -392,7 +392,7 @@ create table public.notification_events (
     opened_at timestamp with time zone,
     acknowledged_at timestamp with time zone,
     acknowledged_by bigint,
-    constraint notification_events_kind_check check (kind in ('order_ready', 'design_ready')),
+    constraint notification_events_kind_check check (kind in ('order_ready', 'design_ready', 'install_done')),
     constraint notification_events_one_per_event unique (order_id, ready_cycle, kind)
 );
 

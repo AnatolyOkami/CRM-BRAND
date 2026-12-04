@@ -9,6 +9,7 @@ import {
   useConfirmNotification,
   usePendingNotifications,
 } from "./useNotifications";
+import { describeNotification } from "./describeNotification";
 
 /**
  * Pinned panel in the bottom right corner: one card for every order that is ready and not yet
@@ -69,25 +70,7 @@ const NotificationCard = ({
       className="rounded-lg border border-primary/40 bg-background p-3 shadow-lg"
     >
       <p className="text-sm font-medium">
-        {notification.kind === "design_ready"
-          ? translate("crm.notifications.design_ready", {
-              number: notification.payload.order_number,
-              name: notification.payload.deal_name ?? "",
-            })
-          : translate(
-              notification.payload.shop
-                ? "crm.notifications.order_ready_shop"
-                : "crm.notifications.order_ready",
-              {
-                number: notification.payload.order_number,
-                customer: notification.payload.customer_name || "—",
-                shop: notification.payload.shop
-                  ? translate(
-                      `crm.shops.${notification.payload.shop.replace("-", "_")}`,
-                    )
-                  : "",
-              },
-            )}
+        {describeNotification(translate, notification)}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button

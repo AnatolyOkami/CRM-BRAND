@@ -653,7 +653,7 @@ CREATE OR REPLACE FUNCTION "private"."log_deal_event"("p_deal_id" bigint, "p_eve
   values (p_deal_id, p_event, p_from_stage, p_to_stage, p_from_sales_id, p_to_sales_id, p_actor, p_reason)
 $$;
 
--- Gives an unassigned deal to p_owner, moves it to "to-contact" and creates the first-contact task
+-- Gives an unassigned deal to p_owner, moves it to "processing" and creates the first-contact task, due in 24 hours
 CREATE OR REPLACE FUNCTION "private"."apply_claim"("p_deal_id" bigint, "p_owner" bigint, "p_actor" bigint, "p_event" "text") RETURNS bigint
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -685,7 +685,8 @@ begin
     p_deal_id,
     'first-contact',
     'Первый контакт по заявке «' || v_deal.name || '»',
-    coalesce(v_deal.first_response_due_at, now()),
+    -- the automatic call comes due a day after the deal was taken; the first-response mark of the deal is separate
+    now() + interval '24 hours',
     p_owner
   )
   on conflict (deal_id) where type = 'first-contact' and deal_id is not null
@@ -2477,6 +2478,12 @@ begin
       raise exception 'install_items_not_ready' using errcode = 'PT422';
     end if;
     update public.deals set install_status = 'done', updated_at = now() where id = p_deal_id;
+    -- The responsible manager sees on the screen that the installation is done
+    if v_deal.sales_id is not null and v_deal.sales_id <> v_me then
+      insert into public.notification_events (recipient_sales_id, kind, order_id, deal_id, ready_cycle, payload)
+      values (v_deal.sales_id, 'install_done', null, p_deal_id, 0,
+              jsonb_build_object('order_number', p_deal_id, 'deal_name', v_deal.name));
+    end if;
   else
     -- back to "to plan": the installer who took it or the sales people
     if v_deal.installer_id is distinct from v_me and not v_sales then

@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import type { Task as TaskRecord } from "../types";
+import { AddTask } from "./AddTask";
 import { Task } from "./Task";
 import { filterTasks, type TaskTab } from "./taskTabs";
 
@@ -29,9 +30,12 @@ export const TasksPage = () => {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">
-        {translate("crm.tasks_page.title")}
-      </h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">
+          {translate("crm.tasks_page.title")}
+        </h1>
+        <AddTask selectContact display="button" />
+      </div>
       <Tabs value={tab} onValueChange={(value) => setTab(value as TaskTab)}>
         <TabsList>
           {tabs.map((value) => (

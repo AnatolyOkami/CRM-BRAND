@@ -488,6 +488,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/notifications/describeNotification.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/notifications/NotificationDock.tsx",
           "type": "registry:component"
         },
@@ -800,10 +804,6 @@
           "type": "registry:component"
         },
         {
-          "path": "src/components/atomic-crm/design/addressSearch.ts",
-          "type": "registry:component"
-        },
-        {
           "path": "src/components/atomic-crm/design/InstallInfoDialog.tsx",
           "type": "registry:component"
         },
@@ -901,6 +901,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/LostReasonDialog.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/DealTasks.tsx",
           "type": "registry:component"
         },
         {

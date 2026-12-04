@@ -666,6 +666,8 @@ export const englishCrmMessages = {
     notifications: {
       panel: "Orders ready for pickup",
       order_ready: "Order №%{number} for %{customer} is ready for pickup",
+      install_done:
+        'The installation of order №%{number} is done: "%{name}". The deal can be completed.',
       design_ready: 'The layout of order №%{number} is ready: "%{name}"',
       order_ready_shop: 'Order №%{number} for %{customer}: ready in "%{shop}"',
       open: "Open",
@@ -1000,6 +1002,12 @@ export const englishCrmMessages = {
       add: "Add a part",
       delete: "Delete the part",
     },
+    deal_tasks: {
+      title: "Deal tasks",
+      empty:
+        "No tasks yet. The call to the client is set automatically a day after the deal is taken.",
+      no_contact: "Add a client to the deal to set a task.",
+    },
     completed: {
       title: "Completed orders",
       hint: "The installation is done or the deal is closed. Open the chronicle: what was produced, when it was mounted, who wrote what.",
@@ -1025,8 +1033,7 @@ export const englishCrmMessages = {
       when: "Installation date and time",
       date: "Installation date",
       time: "Installation time",
-      address_placeholder: "Start typing: street, house, town",
-      address_none: "Nothing found: type the address by hand.",
+      address_placeholder: "Street, house, town",
       contact_placeholder: "Find in the CRM or type a new one",
       phone_placeholder: "Find in the CRM or type a number",
       contact_name: "Contact person",
