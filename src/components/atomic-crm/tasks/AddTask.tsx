@@ -1,9 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import {
   CreateBase,
   Form,
   useDataProvider,
   useGetIdentity,
+  type Identifier,
   useGetRecordRepresentation,
   useNotify,
   useRecordContext,
@@ -32,14 +34,21 @@ import { TaskFormContent } from "./TaskFormContent";
 export const AddTask = ({
   selectContact,
   display = "chip",
+  contactId,
+  dealId,
 }: {
   selectContact?: boolean;
-  display?: "chip" | "icon";
+  display?: "chip" | "icon" | "button";
+  /** The client of the task when the contact is not the record of the page (the card of a deal) */
+  contactId?: Identifier;
+  /** The deal the task belongs to */
+  dealId?: Identifier;
 }) => {
   const { identity } = useGetIdentity();
   const dataProvider = useDataProvider();
   const [update] = useUpdate();
   const notify = useNotify();
+  const queryClient = useQueryClient();
   const translate = useTranslate();
   const contact = useRecordContext();
   const [open, setOpen] = useState(false);
@@ -57,6 +66,7 @@ export const AddTask = ({
     const contact = await dataProvider.getOne("contacts", {
       id: data.contact_id,
     });
+    await queryClient.invalidateQueries({ queryKey: ["tasks"] });
     if (!contact.data) return;
 
     await update("contacts", {
@@ -93,6 +103,11 @@ export const AddTask = ({
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
+      ) : display === "button" ? (
+        <Button variant="outline" onClick={handleOpen} size="sm">
+          <Plus className="w-4 h-4" />
+          {translate("resources.tasks.action.add")}
+        </Button>
       ) : (
         <div className="my-2">
           <Button
@@ -111,7 +126,8 @@ export const AddTask = ({
         resource="tasks"
         record={{
           type: "none",
-          contact_id: contact?.id,
+          contact_id: contactId ?? contact?.id,
+          deal_id: dealId,
           due_date: dueDate,
           sales_id: identity.id,
         }}
@@ -122,9 +138,9 @@ export const AddTask = ({
             <Form className="flex flex-col gap-4">
               <DialogHeader>
                 <DialogTitle>
-                  {!selectContact
+                  {!selectContact && contact
                     ? translate("resources.tasks.dialog.create_for", {
-                        name: getContactRepresentation(contact!),
+                        name: getContactRepresentation(contact),
                       })
                     : translate("resources.tasks.dialog.create")}
                 </DialogTitle>

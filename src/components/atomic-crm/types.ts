@@ -321,7 +321,7 @@ export type DealPart = {
 
 export type NotificationEvent = {
   recipient_sales_id: Identifier;
-  kind: "order_ready" | "design_ready";
+  kind: "order_ready" | "design_ready" | "install_done";
   /** The task of the workshop; a notification about the design has none */
   order_id: Identifier | null;
   deal_id: Identifier;

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 
 import type { Contact } from "../types";
-import { searchAddresses } from "./addressSearch";
 
 const MIN_QUERY_LENGTH = 2;
 const SEARCH_DELAY_MS = 350;
@@ -42,7 +41,7 @@ const Suggestions = ({
     </ul>
   );
 
-/** An address typed by hand, with suggestions from the map of the region while the user types. */
+/** The address is typed by hand. */
 export const AddressEditor = ({
   value,
   onChange,
@@ -53,45 +52,15 @@ export const AddressEditor = ({
   autoFocus?: boolean;
 }) => {
   const translate = useTranslate();
-  const query = useDebounced(value.trim());
-  // a picked suggestion fills the input: it must not start a new search for itself
-  const [picked, setPicked] = useState<string | null>(null);
-  const enabled = query.length >= MIN_QUERY_LENGTH && query !== picked;
-  const { data = [], isFetching } = useQuery({
-    queryKey: ["install_address_search", query],
-    enabled,
-    staleTime: 5 * 60_000,
-    queryFn: ({ signal }) => searchAddresses(query, signal).catch(() => []),
-  });
-
   return (
-    <div className="flex flex-col gap-2">
-      <Input
-        value={value}
-        maxLength={300}
-        autoFocus={autoFocus}
-        placeholder={translate("crm.install.address_placeholder")}
-        aria-label={translate("crm.install.address")}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {enabled && (
-        <Suggestions
-          items={data.map((address) => ({
-            key: address,
-            label: address,
-            onPick: () => {
-              setPicked(address);
-              onChange(address);
-            },
-          }))}
-        />
-      )}
-      {enabled && !isFetching && data.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          {translate("crm.install.address_none")}
-        </p>
-      )}
-    </div>
+    <Input
+      value={value}
+      maxLength={300}
+      autoFocus={autoFocus}
+      placeholder={translate("crm.install.address_placeholder")}
+      aria-label={translate("crm.install.address")}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 };
 

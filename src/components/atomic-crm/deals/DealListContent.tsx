@@ -1,9 +1,11 @@
 import { DragDropContext, type OnDragEndResponder } from "@hello-pangea/dnd";
 import {
+  useDataProvider,
   useGetIdentity,
   useGetList,
   useListContext,
   useTranslate,
+  type Identifier,
 } from "ra-core";
 import { useCallback, useRef, useState } from "react";
 
@@ -21,6 +23,7 @@ import { useInstallActions } from "../installation/useInstallActions";
 import { useInstallationJobs } from "../installation/useInstallation";
 import { OrderDialog } from "../production/OrderDialog";
 import { useOrderCommands } from "../production/useOrderCommands";
+import type { CrmDataProvider } from "../providers/types";
 import type { Deal, ProductionOrder } from "../types";
 import { ShopTaskColumn } from "../workshops/ShopTaskColumn";
 import { canMoveShopTask, parseShopDroppableId } from "../workshops/shops";
@@ -99,6 +102,14 @@ export const UnifiedBoard = ({
     orderColumns.current[id] = orders;
   }, []);
 
+  const dataProvider = useDataProvider<CrmDataProvider>();
+  const finishFromInstallation = async (dealId: Identifier) => {
+    const { data: deal } = await dataProvider.getOne<Deal>("deals", {
+      id: dealId,
+    });
+    commands.moveDeal(deal, "won");
+  };
+
   const onDragEnd: OnDragEndResponder = (result) => {
     const { destination, source, draggableId } = result;
     if (!destination) return;
@@ -112,6 +123,14 @@ export const UnifiedBoard = ({
       );
       if (job && toInstall && toInstall !== fromInstall) {
         installActions.requestMove(job, toInstall);
+      } else if (
+        job &&
+        fromInstall === "done" &&
+        destination.droppableId === "won" &&
+        viewer.canSell
+      ) {
+        // The manager drops the finished installation into "completed": the whole deal is finished
+        void finishFromInstallation(job.deal_id);
       }
       return;
     }

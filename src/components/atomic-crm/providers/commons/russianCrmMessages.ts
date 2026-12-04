@@ -662,6 +662,8 @@ export const russianCrmMessages = {
     notifications: {
       panel: "Заказы, готовые к выдаче",
       order_ready: "Заказ №%{number} для %{customer} готов к выдаче",
+      install_done:
+        "Монтаж по заказу №%{number} выполнен: «%{name}». Можно завершать сделку.",
       design_ready: "Макет по заказу №%{number} готов: «%{name}»",
       order_ready_shop:
         "Заказ №%{number} для %{customer}: готово в цехе «%{shop}»",
@@ -996,6 +998,12 @@ export const russianCrmMessages = {
       add: "Добавить часть",
       delete: "Удалить часть",
     },
+    deal_tasks: {
+      title: "Задачи по сделке",
+      empty:
+        "Задач пока нет. Созвон с клиентом ставится сам через сутки после того, как заявку взяли в работу.",
+      no_contact: "Чтобы поставить задачу, добавьте в сделку клиента.",
+    },
     completed: {
       title: "Завершённые заявки",
       hint: "Монтаж выполнен или сделка закрыта. Откройте хронику: что произвели, когда смонтировали, кто что написал.",
@@ -1021,8 +1029,7 @@ export const russianCrmMessages = {
       when: "Дата и время монтажа",
       date: "Дата монтажа",
       time: "Время монтажа",
-      address_placeholder: "Начните вводить: улица, дом, город",
-      address_none: "Ничего не нашлось: впишите адрес вручную.",
+      address_placeholder: "Улица, дом, город",
       contact_placeholder: "Найдите в базе или впишите нового",
       phone_placeholder: "Найдите в базе или впишите номер",
       contact_name: "Контактное лицо",

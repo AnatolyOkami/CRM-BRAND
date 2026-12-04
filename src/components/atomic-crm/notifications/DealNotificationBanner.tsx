@@ -1,6 +1,7 @@
 import { useTranslate, type Identifier } from "ra-core";
 import { Button } from "@/components/ui/button";
 
+import { describeNotification } from "./describeNotification";
 import {
   useConfirmNotification,
   usePendingNotifications,
@@ -11,6 +12,7 @@ import {
  * the confirmation is offered here too. It appears only after the manager used "Open" in the panel.
  */
 export const DealNotificationBanner = ({ dealId }: { dealId: Identifier }) => {
+  const translate = useTranslate();
   const { notifications } = usePendingNotifications();
   const notification = notifications.find(
     (item) => item.deal_id === dealId && item.opened_at != null,
@@ -19,21 +21,12 @@ export const DealNotificationBanner = ({ dealId }: { dealId: Identifier }) => {
   return (
     <Banner
       id={notification.id}
-      number={notification.payload.order_number}
-      design={notification.kind === "design_ready"}
+      text={describeNotification(translate, notification)}
     />
   );
 };
 
-const Banner = ({
-  id,
-  number,
-  design,
-}: {
-  id: Identifier;
-  number: number;
-  design: boolean;
-}) => {
+const Banner = ({ id, text }: { id: Identifier; text: string }) => {
   const translate = useTranslate();
   const confirm = useConfirmNotification(id);
   return (
@@ -41,11 +34,7 @@ const Banner = ({
       role="status"
       className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-muted p-3"
     >
-      <span className="text-sm font-medium">
-        {design
-          ? translate("crm.design.layout_ready_banner", { number })
-          : `${translate("crm.order.number", { number })}: ${translate("crm.order.stages.ready")}`}
-      </span>
+      <span className="text-sm font-medium">{text}</span>
       <Button
         size="sm"
         disabled={confirm.isPending}

@@ -100,10 +100,7 @@
 ## Round "R": installation data, completed orders, polygraphy, summary, phone app
 
 - **Installation data edits in place.** The "Edit" button is gone: a click on the address, the date and time, the
-  contact person or the phone opens a small editor right there (`design/InstallInfoBlock.tsx`). The address is typed
-  by hand and suggested from OpenStreetMap's Nominatim, limited to the Krasnodar region (Novorossiysk and the nearby
-  towns; no key is needed, the typed text goes to that public service; if it is unreachable the field still takes a
-  hand-typed address). The contact person and the phone are found among the contacts of the CRM or typed new (a
+  contact person or the phone opens a small editor right there (`design/InstallInfoBlock.tsx`). The address is typed by hand. The contact person and the phone are found among the contacts of the CRM or typed new (a
   designer has no access to contacts and types by hand). The date and the time use the native small calendar and
   clock. The same editors are in the reminder dialog at the approval.
 - **Date of the installation.** `deals.install_date` and `deals.install_time` (set by `set_install_info`; the free text
@@ -124,3 +121,15 @@
   installable ("add to home screen") with the name "CRM Наружная реклама", full-screen standalone, safe areas of the
   notch and the home bar respected; every role lands on its own screen.
 - Migration: `20261206090000_install_date_and_stage_summary.sql`.
+
+## Round "S": finish from the board, installation message, tasks
+
+- The address of the installation is typed by hand again (the map suggestions were removed).
+- When the installer presses "Done", the responsible manager gets a message on the screen (`install_done`, with
+  "Open" and "Confirm" like the other notifications).
+- The manager finishes a deal from the installation row: drag the job from "Готово" into the finished column
+  ("Заказ завершён"); the same rules as the button in the card apply (paid in full, everything ready and handed over).
+- Tasks: the automatic first call is set when a deal is taken to work and comes due 24 hours later (the first-response
+  mark of the deal is separate). A manager adds a task from the "Tasks" screen (choosing the client) or from the card of
+  the deal ("Задачи по сделке"; the client is the contact of the deal).
+- Migration: `20261207090000_install_done_notice_and_call_task.sql`.

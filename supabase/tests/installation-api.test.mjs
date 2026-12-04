@@ -569,3 +569,46 @@ describe("the summary of the deals by stage", () => {
     );
   });
 });
+
+describe("the message of the finished installation", () => {
+  it("tells the responsible manager on the screen when the installer presses done", async () => {
+    const deal = await orderDeal("install notice");
+    const orderId = await send(deal.deal_id, "signs");
+    await ready(users.boss.token, orderId);
+    await status(users.m2.token, deal.deal_id, "planned");
+
+    const done = await status(users.m2.token, deal.deal_id, "done");
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+
+    const notices = (
+      await rest(
+        SECRET,
+        "GET",
+        `/rest/v1/notification_events?deal_id=eq.${deal.deal_id}&kind=eq.install_done`,
+      )
+    ).body;
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].recipient_sales_id, users.m1.salesId);
+  });
+});
+
+describe("the automatic call task", () => {
+  it("comes due a day after the deal was taken to work", async () => {
+    const created = await rpc(users.m1.token, "create_manual_deal", {
+      p_name: `call task ${RUN}`,
+      p_new_contact: { first_name: "calltask" },
+    });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+
+    const tasks = (
+      await rest(
+        SECRET,
+        "GET",
+        `/rest/v1/tasks?deal_id=eq.${created.body.deal_id}&type=eq.first-contact`,
+      )
+    ).body;
+    assert.equal(tasks.length, 1);
+    const hours = (new Date(tasks[0].due_date) - Date.now()) / 3_600_000;
+    assert.ok(hours > 23 && hours <= 24, `due in ${hours} hours`);
+  });
+});
