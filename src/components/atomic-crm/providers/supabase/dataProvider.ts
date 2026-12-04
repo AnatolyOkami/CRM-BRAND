@@ -27,6 +27,7 @@ import type {
   SignUpData,
   InstallJob,
   InstallStatus,
+  OrderDelivery,
   StaffMember,
 } from "../../types";
 import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
@@ -478,6 +479,41 @@ const getDataProviderWithCustomMethods = () => {
         p_deal_id: dealId,
         p_status: status,
         p_planned_at: plannedAt ?? null,
+      });
+    },
+    async setInstallDate(dealId: Identifier, plannedAt: string | null) {
+      return callCommand("set_install_date", {
+        p_deal_id: dealId,
+        p_planned_at: plannedAt,
+      });
+    },
+    async setInstallUrgent(dealId: Identifier, urgent: boolean) {
+      return callCommand("set_install_urgent", {
+        p_deal_id: dealId,
+        p_urgent: urgent,
+      });
+    },
+    async confirmPartialDeparture(
+      dealId: Identifier,
+      orderIds: Identifier[],
+      reason: string,
+    ) {
+      return callCommand("confirm_partial_departure", {
+        p_deal_id: dealId,
+        p_order_ids: orderIds,
+        p_reason: reason,
+      });
+    },
+    async setOrderDelivery(orderId: Identifier, delivery: OrderDelivery) {
+      return callCommand("set_order_delivery", {
+        p_order_id: orderId,
+        p_delivery: delivery,
+      });
+    },
+    async markOrderHandedOver(orderId: Identifier, handedOver: boolean) {
+      return callCommand("mark_order_handed_over", {
+        p_order_id: orderId,
+        p_handed_over: handedOver,
       });
     },
     async removeDealMaterial(id: Identifier) {

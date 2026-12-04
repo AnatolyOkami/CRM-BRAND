@@ -97,6 +97,47 @@ const moveOrder = (token, orderId, toStage, version, key) =>
     p_request_key: key ?? null,
   });
 
+// What a manager does before the finish of a deal: takes the full payment, hands the pickup tasks over and gets the
+// installation done (the installer's part is done by the sales people here)
+const settleDeal = async (dealId) => {
+  const row = await getDeal(dealId);
+  const paid = await rest(
+    SECRET,
+    "GET",
+    `/rest/v1/deal_payments?deal_id=eq.${dealId}&select=kind,amount`,
+  );
+  const sum = paid.body.reduce(
+    (acc, p) => acc + (p.kind === "refund" ? -p.amount : p.amount),
+    0,
+  );
+  if (sum < row.amount) {
+    const pay = await rpc(users.m1.token, "register_payment", {
+      p_deal_id: dealId,
+      p_kind: "payment",
+      p_amount: row.amount - sum,
+    });
+    assert.equal(pay.status, 200, JSON.stringify(pay.body));
+  }
+  const orders = (
+    await rest(SECRET, "GET", `/rest/v1/production_orders?deal_id=eq.${dealId}`)
+  ).body;
+  for (const order of orders.filter((o) => o.delivery === "pickup")) {
+    const res = await rpc(users.m1.token, "mark_order_handed_over", {
+      p_order_id: order.id,
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+  }
+  if (orders.some((o) => o.delivery === "install")) {
+    for (const status of ["planned", "done"]) {
+      const res = await rpc(users.m1.token, "set_install_status", {
+        p_deal_id: dealId,
+        p_status: status,
+      });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    }
+  }
+};
+
 const notificationsOf = async (orderId) =>
   (
     await rest(
@@ -491,6 +532,7 @@ describe("send_to_workshop", () => {
     });
     assert.equal(still.status, 422, "the signs task is not ready");
     await moveOrder(users.boss.token, second.body.order_id, "ready", 1);
+    await settleDeal(dealId);
     const done = await rpc(users.m1.token, "transition_deal", {
       p_deal_id: dealId,
       p_expected_version: (await getDeal(dealId)).version,
@@ -743,6 +785,7 @@ describe("ready order and the pinned notification", () => {
       `/rest/v1/production_orders?id=eq.${orderId}`,
     );
     assert.equal(seen.body[0].stage, "ready");
+    await settleDeal(dealId);
     const won = await rpc(users.m1.token, "transition_deal", {
       p_deal_id: dealId,
       p_expected_version: (await getDeal(dealId)).version,

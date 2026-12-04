@@ -143,6 +143,17 @@ const KNOWN_ERRORS = new Set([
   "invalid_status",
   "not_in_production",
   "note_empty",
+  "won_requires_full_payment",
+  "won_requires_installation",
+  "won_requires_handover",
+  "install_items_not_ready",
+  "install_already_done",
+  "invalid_delivery",
+  "not_a_pickup",
+  "order_not_ready",
+  "invalid_items",
+  "no_remainder",
+  "items_required",
 ]);
 
 export type CommandErrorView =

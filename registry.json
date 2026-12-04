@@ -756,6 +756,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/installation/useInstallActions.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/installation/installJobs.ts",
           "type": "registry:component"
         },
@@ -765,6 +769,10 @@
         },
         {
           "path": "src/components/atomic-crm/installation/InstallJobCard.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/installation/InstallDialogs.tsx",
           "type": "registry:component"
         },
         {
@@ -825,6 +833,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/dealUtils.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/dealFinish.ts",
           "type": "registry:component"
         },
         {
@@ -893,6 +905,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/DealHistory.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/DealFinish.tsx",
           "type": "registry:component"
         },
         {

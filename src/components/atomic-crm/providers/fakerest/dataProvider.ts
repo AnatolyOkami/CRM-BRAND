@@ -454,6 +454,21 @@ export const createDataProvider = ({
       throw new DealCommandError("not_available_in_demo");
     },
     listInstallationJobs: async () => [],
+    setInstallDate: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    setInstallUrgent: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    confirmPartialDeparture: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    setOrderDelivery: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
+    markOrderHandedOver: async () => {
+      throw new DealCommandError("not_available_in_demo");
+    },
     setInstallStatus: async () => {
       throw new DealCommandError("not_available_in_demo");
     },
