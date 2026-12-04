@@ -13,7 +13,12 @@ import {
 import type { CrmDataProvider } from "../providers/types";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Deal } from "../types";
-import { getDesignSteps, getMoveTargets, isDesignStage } from "./designFlow";
+import {
+  dealNeedsInstall,
+  getDesignSteps,
+  getMoveTargets,
+  isDesignStage,
+} from "./designFlow";
 import { InstallInfoDialog } from "./InstallInfoDialog";
 
 /**
@@ -57,7 +62,9 @@ export const DesignActions = ({
         requestKey: newRequestKey(),
       });
       notify("crm.board.moved", { type: "success" });
-      if (to === "approval") setReminder({ ...deal, stage: to });
+      if (to === "approval" && dealNeedsInstall(deal)) {
+        setReminder({ ...deal, stage: to });
+      }
     } catch (error: unknown) {
       const code = error instanceof DealCommandError ? error.code : "unknown";
       const view = describeCommandError(code);

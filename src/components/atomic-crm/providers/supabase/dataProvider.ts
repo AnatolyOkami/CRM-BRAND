@@ -28,6 +28,7 @@ import type {
   InstallJob,
   InstallStatus,
   OrderDelivery,
+  StageSummaryRow,
   StaffMember,
 } from "../../types";
 import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
@@ -358,6 +359,7 @@ const getDataProviderWithCustomMethods = () => {
       links,
       paymentDueAt,
       reorder,
+      installDate,
       requestKey = newRequestKey(),
     }: SendToWorkshopParams) {
       return callCommand<{
@@ -378,6 +380,7 @@ const getDataProviderWithCustomMethods = () => {
         p_links: links,
         p_payment_due_at: paymentDueAt ?? null,
         p_reorder: reorder ?? false,
+        p_install_date: installDate || null,
         p_request_key: requestKey,
       });
     },
@@ -423,6 +426,8 @@ const getDataProviderWithCustomMethods = () => {
       when,
       contactName,
       contactPhone,
+      date,
+      time,
     }: InstallInfoParams) {
       return callCommand("set_install_info", {
         p_deal_id: dealId,
@@ -430,6 +435,8 @@ const getDataProviderWithCustomMethods = () => {
         p_when: when ?? null,
         p_contact_name: contactName ?? null,
         p_contact_phone: contactPhone ?? null,
+        p_date: date || null,
+        p_time: date && time ? time : null,
       });
     },
     async listStaffDirectory(): Promise<StaffMember[]> {
@@ -466,6 +473,9 @@ const getDataProviderWithCustomMethods = () => {
         p_for_installer: forInstaller ?? false,
         p_files: files ?? [],
       });
+    },
+    async getStageSummary(): Promise<StageSummaryRow[]> {
+      return callCommand<StageSummaryRow[]>("deals_stage_summary", {});
     },
     async listInstallationJobs(): Promise<InstallJob[]> {
       return callCommand<InstallJob[]>("list_installation_jobs", {});

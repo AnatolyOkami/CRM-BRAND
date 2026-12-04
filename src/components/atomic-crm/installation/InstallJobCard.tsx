@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 
 import { getShop } from "../workshops/shops";
 import type { InstallJob } from "../types";
+import { formatInstallMoment } from "../design/installFormat";
 import {
   canConfirmPartial,
   canFinishJob,
@@ -96,9 +97,9 @@ export const InstallJobCard = ({
             )}
           </dd>
         </div>
-        {job.install_when && (
+        {formatInstallMoment(job) && (
           <p className="pl-5.5 text-xs text-muted-foreground">
-            {translate("crm.installation.when")}: {job.install_when}
+            {translate("crm.installation.when")}: {formatInstallMoment(job)}
           </p>
         )}
         {(job.install_contact_name || job.install_contact_phone) && (

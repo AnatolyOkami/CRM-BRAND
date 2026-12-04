@@ -30,9 +30,11 @@ import { ConfirmationRequired } from "../login/ConfirmationRequired";
 import { ImportPage } from "../misc/ImportPage";
 import { ChangelogPage } from "../misc/ChangelogPage";
 import { AnalyticsPage } from "../analytics/AnalyticsPage";
+import { CompletedPage } from "../completed/CompletedPage";
 import { LeadIntakePage } from "../leads/LeadIntakePage";
 import { PartnerLeadForm } from "../leads/PartnerLeadForm";
 import { InstallationPage } from "../installation/InstallationPage";
+import { MobileProduction } from "../production/MobileProduction";
 import { ProductionBoard } from "../production/ProductionBoard";
 import { MobileLanding } from "./MobileLanding";
 import { TasksPage } from "../tasks/TasksPage";
@@ -277,6 +279,7 @@ const DesktopAdmin = (
         <Route path="/production" element={<ProductionBoard />} />
         <Route path="/installation" element={<InstallationPage />} />
         <Route path={AnalyticsPage.path} element={<AnalyticsPage />} />
+        <Route path={CompletedPage.path} element={<CompletedPage />} />
         <Route path={LeadIntakePage.path} element={<LeadIntakePage />} />
       </CustomRoutes>
       <Resource name="deals" {...deals} />
@@ -354,8 +357,9 @@ const MobileAdmin = (
             element={<SettingsPageMobile />}
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
-          <Route path="/production" element={<ProductionBoard />} />
+          <Route path="/production" element={<MobileProduction />} />
           <Route path="/installation" element={<InstallationPage />} />
+          <Route path={CompletedPage.path} element={<CompletedPage />} />
           {/* The single board on a phone: a screen, not a registered resource, so the import of deals stays on the desktop */}
           <Route
             path="/deals/*"

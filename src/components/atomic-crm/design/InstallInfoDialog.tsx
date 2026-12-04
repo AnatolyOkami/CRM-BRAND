@@ -1,5 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useDataProvider, useNotify, useTranslate } from "ra-core";
+import { useTranslate } from "ra-core";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,13 +9,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { describeCommandError } from "../deals/boardUtils";
-import { DealCommandError } from "../providers/commons/dealCommands";
-import type { CrmDataProvider } from "../providers/types";
 import type { Deal } from "../types";
+import {
+  AddressEditor,
+  ContactEditor,
+  DateTimeEditor,
+} from "./InstallFieldEditors";
+import { installValuesOf } from "./installFormat";
+import { useSaveInstallInfo } from "./useSaveInstallInfo";
 
 /**
  * The reminder at the approval: ask the customer where, when and with whom the installation will be.
@@ -56,45 +58,10 @@ const InstallForm = ({
   onClose: () => void;
 }) => {
   const translate = useTranslate();
-  const notify = useNotify();
-  const queryClient = useQueryClient();
-  const dataProvider = useDataProvider<CrmDataProvider>();
-  const [address, setAddress] = useState(deal.install_address ?? "");
-  const [when, setWhen] = useState(deal.install_when ?? "");
-  const [contactName, setContactName] = useState(
-    deal.install_contact_name ?? "",
-  );
-  const [contactPhone, setContactPhone] = useState(
-    deal.install_contact_phone ?? "",
-  );
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      await dataProvider.setInstallInfo({
-        dealId: deal.id,
-        address,
-        when,
-        contactName,
-        contactPhone,
-      });
-      notify("crm.install.saved", { type: "success" });
-      await Promise.all(
-        ["deals", "deal_stage_history"].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
-      );
-      onClose();
-    } catch (error: unknown) {
-      const code = error instanceof DealCommandError ? error.code : "unknown";
-      notify(describeCommandError(code).messageKey, {
-        type: "error",
-        messageArgs: { code },
-      });
-      setSaving(false);
-    }
-  };
+  const { save, saving } = useSaveInstallInfo(deal);
+  const [values, setValues] = useState(installValuesOf(deal));
+  const patch = (change: Partial<typeof values>) =>
+    setValues((current) => ({ ...current, ...change }));
 
   return (
     <>
@@ -112,49 +79,48 @@ const InstallForm = ({
       </DialogHeader>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="install-address">
-            {translate("crm.install.address")}
-          </Label>
-          <Input
-            id="install-address"
-            value={address}
-            maxLength={300}
+          <Label>{translate("crm.install.address")}</Label>
+          <AddressEditor
             autoFocus
-            onChange={(event) => setAddress(event.target.value)}
+            value={values.address}
+            onChange={(address) => patch({ address })}
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="install-when">{translate("crm.install.when")}</Label>
-          <Input
-            id="install-when"
-            value={when}
-            maxLength={200}
-            placeholder={translate("crm.install.when_placeholder")}
-            onChange={(event) => setWhen(event.target.value)}
+          <Label>{translate("crm.install.when")}</Label>
+          <DateTimeEditor
+            date={values.date}
+            time={values.time}
+            onChange={patch}
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="install-contact">
-              {translate("crm.install.contact_name")}
-            </Label>
-            <Input
-              id="install-contact"
-              value={contactName}
-              maxLength={120}
-              onChange={(event) => setContactName(event.target.value)}
+            <Label>{translate("crm.install.contact_name")}</Label>
+            <ContactEditor
+              by="name"
+              value={values.contactName}
+              onChange={(contactName) => patch({ contactName })}
+              onPickContact={({ name, phone }) =>
+                patch({
+                  contactName: name,
+                  ...(phone ? { contactPhone: phone } : {}),
+                })
+              }
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="install-phone">
-              {translate("crm.install.contact_phone")}
-            </Label>
-            <Input
-              id="install-phone"
-              type="tel"
-              value={contactPhone}
-              maxLength={60}
-              onChange={(event) => setContactPhone(event.target.value)}
+            <Label>{translate("crm.install.contact_phone")}</Label>
+            <ContactEditor
+              by="phone"
+              value={values.contactPhone}
+              onChange={(contactPhone) => patch({ contactPhone })}
+              onPickContact={({ name, phone }) =>
+                patch({
+                  contactPhone: phone,
+                  ...(name && !values.contactName ? { contactName: name } : {}),
+                })
+              }
             />
           </div>
         </div>
@@ -163,7 +129,10 @@ const InstallForm = ({
         <Button variant="outline" onClick={onClose} disabled={saving}>
           {translate(reminder ? "crm.install.later" : "ra.action.cancel")}
         </Button>
-        <Button onClick={() => void save()} disabled={saving}>
+        <Button
+          disabled={saving}
+          onClick={() => void save(values).then((saved) => saved && onClose())}
+        >
           {translate("crm.install.save")}
         </Button>
       </DialogFooter>

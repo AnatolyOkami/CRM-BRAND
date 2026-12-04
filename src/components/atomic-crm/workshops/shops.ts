@@ -14,6 +14,8 @@ export interface ShopInfo {
   groupId: "typography" | "wide-format" | "signs";
   /** The typography task carries the number of the order from the accounting system */
   hasOneCNumber: boolean;
+  /** What the wide format and the signs make is mounted: they need an approximate date of the installation */
+  needsInstallDate: boolean;
   role: WorkingRole;
 }
 
@@ -23,6 +25,7 @@ export const SHOPS: ShopInfo[] = [
     labelKey: "crm.shops.typography",
     groupId: "typography",
     hasOneCNumber: true,
+    needsInstallDate: false,
     role: "shop_typography",
   },
   {
@@ -30,6 +33,7 @@ export const SHOPS: ShopInfo[] = [
     labelKey: "crm.shops.wide_format",
     groupId: "wide-format",
     hasOneCNumber: false,
+    needsInstallDate: true,
     role: "shop_wide_format",
   },
   {
@@ -37,6 +41,7 @@ export const SHOPS: ShopInfo[] = [
     labelKey: "crm.shops.signs",
     groupId: "signs",
     hasOneCNumber: false,
+    needsInstallDate: true,
     role: "shop_signs",
   },
 ];
@@ -71,6 +76,8 @@ export const canSendToWorkshop = (stage: string): boolean =>
 export interface SendFormValues {
   productName: string;
   oneCNumber: string;
+  /** YYYY-MM-DD: the approximate day of the installation */
+  installDate?: string;
 }
 
 /**
@@ -85,6 +92,9 @@ export const validateSendForm = (
   if (!values.productName.trim()) errors.productName = "ra.validation.required";
   if (shop.hasOneCNumber && values.oneCNumber.trim().length > 40) {
     errors.oneCNumber = "crm.send_dialog.one_c_too_long";
+  }
+  if (shop.needsInstallDate && !values.installDate) {
+    errors.installDate = "crm.send_dialog.install_date_required";
   }
   return errors;
 };

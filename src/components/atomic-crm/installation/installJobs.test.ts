@@ -25,6 +25,8 @@ const job = (
   install_status: status,
   install_address: null,
   install_when: null,
+  install_date: null,
+  install_time: null,
   install_contact_name: null,
   install_contact_phone: null,
   installer_id: null,

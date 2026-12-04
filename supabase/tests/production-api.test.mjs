@@ -66,6 +66,7 @@ const sendTo = (token, dealId, shop, extra = {}) =>
     p_product_name: "Баннер 3×6",
     p_instructions: "Люверсы по периметру",
     p_payment_due_at: inDays(3),
+    p_install_date: shop === "typography" ? null : "2026-12-20",
     ...extra,
   });
 

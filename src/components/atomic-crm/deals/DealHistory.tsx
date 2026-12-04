@@ -63,7 +63,7 @@ export const DealHistory = ({
   );
 };
 
-const HistoryEntry = ({ entry }: { entry: DealStageHistory }) => {
+export const HistoryEntry = ({ entry }: { entry: DealStageHistory }) => {
   const translate = useTranslate();
   const [locale = "ru"] = useLocaleState();
   const { dealStages } = useConfigurationContext();

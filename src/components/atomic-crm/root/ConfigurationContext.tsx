@@ -4,6 +4,7 @@ import { useStore } from "ra-core";
 import type { DealStage, LabeledValue, NoteStatus } from "../types";
 import {
   defaultConfiguration,
+  defaultDealCategories,
   defaultDealStages,
 } from "./defaultConfiguration";
 
@@ -32,6 +33,20 @@ export const normalizeDealStages = (stages?: DealStage[]): DealStage[] =>
     return { value: stage.value, label: label || stage.label };
   });
 
+/** Products the company always sells: settings saved before they were added still offer them. */
+const REQUIRED_DEAL_CATEGORIES = ["polygraphy"];
+
+export const normalizeDealCategories = (
+  categories: LabeledValue[] = [],
+): LabeledValue[] => {
+  const missing = defaultDealCategories.filter(
+    (category) =>
+      REQUIRED_DEAL_CATEGORIES.includes(category.value) &&
+      !categories.some((stored) => stored.value === category.value),
+  );
+  return missing.length > 0 ? [...missing, ...categories] : categories;
+};
+
 export const useConfigurationContext = () => {
   const [config] = useStore<ConfigurationContextValue>(
     CONFIGURATION_STORE_KEY,
@@ -41,7 +56,11 @@ export const useConfigurationContext = () => {
   // fall back to default values (e.g. when new settings are added)
   return useMemo(() => {
     const merged = { ...defaultConfiguration, ...config };
-    return { ...merged, dealStages: normalizeDealStages(merged.dealStages) };
+    return {
+      ...merged,
+      dealStages: normalizeDealStages(merged.dealStages),
+      dealCategories: normalizeDealCategories(merged.dealCategories),
+    };
   }, [config]);
 };
 

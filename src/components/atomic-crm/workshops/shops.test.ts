@@ -9,7 +9,11 @@ import {
   validateSendForm,
 } from "./shops";
 
-const base = { productName: "Баннер", oneCNumber: "" };
+const base = {
+  productName: "Баннер",
+  oneCNumber: "",
+  installDate: "2026-12-20",
+};
 
 describe("validateSendForm", () => {
   it("needs the product in every workshop", () => {
@@ -23,6 +27,17 @@ describe("validateSendForm", () => {
   it("takes a task of every workshop without a file or a payment date", () => {
     for (const id of ["typography", "wide-format", "signs"] as const) {
       expect(validateSendForm(getShop(id), base)).toEqual({});
+    }
+  });
+
+  it("asks an approximate installation date of the wide format and the signs, not of the typography", () => {
+    const noDate = { ...base, installDate: "" };
+
+    expect(validateSendForm(getShop("typography"), noDate)).toEqual({});
+    for (const id of ["wide-format", "signs"] as const) {
+      expect(validateSendForm(getShop(id), noDate)).toEqual({
+        installDate: "crm.send_dialog.install_date_required",
+      });
     }
   });
 

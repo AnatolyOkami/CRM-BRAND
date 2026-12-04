@@ -480,6 +480,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/production/MobileProduction.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/notifications/useNotifications.ts",
           "type": "registry:component"
         },
@@ -784,7 +788,19 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/design/useSaveInstallInfo.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/installFormat.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/design/designFlow.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/addressSearch.ts",
           "type": "registry:component"
         },
         {
@@ -793,6 +809,10 @@
         },
         {
           "path": "src/components/atomic-crm/design/InstallInfoBlock.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/design/InstallFieldEditors.tsx",
           "type": "registry:component"
         },
         {
@@ -809,6 +829,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/stages.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/stageSummary.ts",
           "type": "registry:component"
         },
         {
@@ -853,6 +877,10 @@
         },
         {
           "path": "src/components/atomic-crm/deals/boardLayout.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/StageSummary.tsx",
           "type": "registry:component"
         },
         {
@@ -1133,6 +1161,14 @@
         },
         {
           "path": "src/components/atomic-crm/contacts/AutocompleteContactInput.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/completed/chronicle.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/completed/CompletedPage.tsx",
           "type": "registry:component"
         },
         {

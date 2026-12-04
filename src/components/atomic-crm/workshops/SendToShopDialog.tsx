@@ -82,6 +82,7 @@ const SendForm = ({
   const [productName, setProductName] = useState(deal.name);
   const [instructions, setInstructions] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [installDate, setInstallDate] = useState(deal.install_date ?? "");
   const [oneCNumber, setOneCNumber] = useState("");
   const [files, setFiles] = useState<UploadedOrderFile[]>([]);
   const [links, setLinks] = useState<OrderLink[]>([]);
@@ -100,7 +101,11 @@ const SendForm = ({
     },
   );
 
-  const errors = validateSendForm(shop, { productName, oneCNumber });
+  const errors = validateSendForm(shop, {
+    productName,
+    oneCNumber,
+    installDate,
+  });
 
   const toggle = (id: string | number) =>
     setChosen((current) => {
@@ -130,6 +135,7 @@ const SendForm = ({
         files: merged.files,
         links: merged.links,
         reorder,
+        installDate: shop.needsInstallDate ? installDate : null,
         requestKey: requestKey.current,
       });
       notify("crm.send_dialog.done", {
@@ -212,6 +218,27 @@ const SendForm = ({
               onChange={(event) => setDueDate(event.target.value)}
             />
           </div>
+          {shop.needsInstallDate && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="send-install-date">
+                {translate("crm.send_dialog.install_date")} *
+              </Label>
+              <Input
+                id="send-install-date"
+                type="date"
+                value={installDate}
+                min="2000-01-01"
+                max="2100-12-31"
+                aria-invalid={touched && !!errors.installDate}
+                onChange={(event) => setInstallDate(event.target.value)}
+              />
+              {touched && errors.installDate && (
+                <p className="text-xs text-destructive">
+                  {translate(errors.installDate)}
+                </p>
+              )}
+            </div>
+          )}
           {shop.hasOneCNumber && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="send-one-c">

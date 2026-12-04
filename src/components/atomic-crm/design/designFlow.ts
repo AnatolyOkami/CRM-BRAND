@@ -94,16 +94,33 @@ export const summarizeParts = (
   approved: parts.filter((part) => part.approved).length,
 });
 
+/** The category of the deals that are only printed and picked up: nothing to mount. */
+const PRINT_ONLY_CATEGORIES = ["polygraphy"];
+
+/**
+ * False for a deal made only of printed products (polygraphy): it is picked up, so the installation data
+ * is neither asked nor shown. A deal without a category is treated as one that may need installing.
+ */
+export const dealNeedsInstall = (deal: { categories?: string[] | null }) => {
+  const categories = deal.categories ?? [];
+  return (
+    categories.length === 0 ||
+    categories.some((category) => !PRINT_ONLY_CATEGORIES.includes(category))
+  );
+};
+
 export interface InstallFields {
   install_address?: string | null;
   install_when?: string | null;
+  install_date?: string | null;
+  install_time?: string | null;
   install_contact_name?: string | null;
   install_contact_phone?: string | null;
 }
 
 export const INSTALL_FIELD_KEYS = [
   "install_address",
-  "install_when",
+  "install_date",
   "install_contact_name",
   "install_contact_phone",
 ] as const;

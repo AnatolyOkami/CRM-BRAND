@@ -4,6 +4,7 @@ import {
   getDesignSteps,
   getMoveTargets,
   isDesignStage,
+  dealNeedsInstall,
   missingInstallFields,
   summarizeParts,
 } from "./designFlow";
@@ -78,18 +79,18 @@ describe("missingInstallFields", () => {
     expect(
       missingInstallFields({
         install_address: "ул. Ленина, 5",
-        install_when: "  ",
+        install_date: "  ",
         install_contact_name: null,
       }),
     ).toEqual([
-      "install_when",
+      "install_date",
       "install_contact_name",
       "install_contact_phone",
     ]);
     expect(
       missingInstallFields({
         install_address: "a",
-        install_when: "b",
+        install_date: "2026-12-10",
         install_contact_name: "c",
         install_contact_phone: "d",
       }),
@@ -134,5 +135,19 @@ describe("getMoveTargets", () => {
         getMoveTargets(stage, { canSell: true, canDesign: false }),
       ).toEqual([]);
     }
+  });
+});
+
+describe("dealNeedsInstall", () => {
+  it("skips the installation for a deal that is only polygraphy", () => {
+    expect(dealNeedsInstall({ categories: ["polygraphy"] })).toBe(false);
+  });
+
+  it("keeps the installation when any product is mounted or the products are not known", () => {
+    expect(dealNeedsInstall({ categories: ["polygraphy", "signs"] })).toBe(
+      true,
+    );
+    expect(dealNeedsInstall({ categories: [] })).toBe(true);
+    expect(dealNeedsInstall({})).toBe(true);
   });
 });

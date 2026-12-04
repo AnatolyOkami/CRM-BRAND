@@ -115,6 +115,8 @@ const KNOWN_ERRORS = new Set([
   "in_production_locked",
   "won_requires_ready_order",
   "order_stage_required",
+  "install_date_required",
+  "invalid_date",
   "invalid_stage",
   "result_required",
   "recall_in_past",
