@@ -1,4 +1,5 @@
 import { Draggable } from "@hello-pangea/dnd";
+import { OfficeBadge } from "../offices/OfficeBadge";
 import { formatDistanceStrict } from "date-fns";
 import { Clock, MoreVertical, UserCheck } from "lucide-react";
 import {
@@ -176,6 +177,7 @@ export const DealCardContent = ({
           }`}
         >
           <CardContent className="flex flex-col gap-1.5 px-3">
+            <OfficeBadge officeId={deal.office_id} />
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">

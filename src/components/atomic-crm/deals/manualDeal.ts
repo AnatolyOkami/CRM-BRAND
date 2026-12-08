@@ -18,6 +18,7 @@ export interface ManualDealFormValues {
   categories?: string[];
   amount?: number | null;
   assign_to_me: boolean;
+  office_id?: Identifier | null;
 }
 
 /** datetime-local value of a moment, in the browser time zone */
@@ -76,4 +77,5 @@ export const toManualDealData = (
   categories: values.categories,
   amount: values.amount ?? null,
   assign_to_me: values.assign_to_me,
+  office_id: values.office_id ?? null,
 });

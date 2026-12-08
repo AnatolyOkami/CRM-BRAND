@@ -58,11 +58,13 @@ describe("filters", () => {
       salesId: 4,
       closingFrom: "2026-11-01",
       closingTo: "2026-11-30",
+      officeId: 2,
     };
     expect(toListFilter(filters, stages)).toEqual({
       "archived_at@is": null,
       "stage@in": "(opportunity,in-work,contract-signed)",
       sales_id: 4,
+      office_id: 2,
       "expected_closing_date@gte": "2026-11-01",
       "expected_closing_date@lte": "2026-11-30",
     });
@@ -71,6 +73,7 @@ describe("filters", () => {
       salesId: 4,
       closingFrom: "2026-11-01",
       closingTo: "2026-11-30",
+      officeId: 2,
     });
   });
 

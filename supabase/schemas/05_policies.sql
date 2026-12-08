@@ -192,3 +192,48 @@ alter table public.install_departures enable row level security;
 create policy "Departures are visible to sales and installers" on public.install_departures for select to authenticated using (
   (select private.is_sales_staff()) or (select private.is_installer())
 );
+
+-- Offices: the office decides which deals, customers and tasks a person sees, on top of the working role.
+-- The restrictive policies are combined with the policies above: both must allow the row.
+-- A person without an office (the owner, the administrator, the workshops, the installers) sees every office.
+alter table public.offices enable row level security;
+create policy "Offices are visible to everyone who works" on public.offices for select to authenticated using (true);
+
+create policy "Office scope" on public.companies as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or office_id = (select private.office_scope()))
+    with check ((select private.office_scope()) = 0 or office_id = (select private.office_scope()));
+create policy "Office scope" on public.contacts as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or office_id = (select private.office_scope()))
+    with check ((select private.office_scope()) = 0 or office_id = (select private.office_scope()));
+create policy "Office scope" on public.deals as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or office_id = (select private.office_scope()))
+    with check ((select private.office_scope()) = 0 or office_id = (select private.office_scope()));
+create policy "Office scope" on public.lead_partners as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or office_id = (select private.office_scope()))
+    with check ((select private.office_scope()) = 0 or office_id = (select private.office_scope()));
+create policy "Office scope" on public.production_orders as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or office_id = (select private.office_scope()))
+    with check ((select private.office_scope()) = 0 or office_id = (select private.office_scope()));
+-- Notes of a customer follow the customer
+create policy "Office scope" on public.contact_notes as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or exists (select 1 from public.contacts c where c.id = contact_notes.contact_id))
+    with check ((select private.office_scope()) = 0 or exists (select 1 from public.contacts c where c.id = contact_notes.contact_id));
+-- Tasks follow their deal, else their customer; a task of nobody's deal stays with its person
+create policy "Office scope" on public.tasks as restrictive for all to authenticated
+    using ((select private.office_scope()) = 0 or (
+        case
+            when deal_id is not null then exists (select 1 from public.deals d where d.id = tasks.deal_id)
+            when contact_id is not null then exists (select 1 from public.contacts c where c.id = tasks.contact_id)
+            else sales_id is null or sales_id = (select private.current_sales_id())
+        end))
+    with check ((select private.office_scope()) = 0 or (
+        case
+            when deal_id is not null then exists (select 1 from public.deals d where d.id = tasks.deal_id)
+            when contact_id is not null then exists (select 1 from public.contacts c where c.id = tasks.contact_id)
+            else sales_id is null or sales_id = (select private.current_sales_id())
+        end));
+-- Notes of the workshops and departures follow the task of the workshop / the deal
+create policy "Office scope" on public.production_order_notes as restrictive for select to authenticated
+    using ((select private.office_scope()) = 0 or exists (select 1 from public.production_orders o where o.id = production_order_notes.order_id));
+create policy "Office scope" on public.install_departures as restrictive for select to authenticated
+    using ((select private.office_scope()) = 0 or exists (select 1 from public.deals d where d.id = install_departures.deal_id));

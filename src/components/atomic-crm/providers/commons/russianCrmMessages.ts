@@ -674,6 +674,7 @@ export const russianCrmMessages = {
     },
     analytics: {
       title: "Аналитика",
+      by_office: { title: "По офисам" },
       summary: {
         in_work: "Сделок в работе",
         in_work_amount: "Сумма в работе",
@@ -877,6 +878,11 @@ export const russianCrmMessages = {
         invalid_items: "Выберите готовые изделия этой заявки.",
         no_remainder: "Все изделия готовы: это полный выезд, а не частичный.",
         items_required: "Выберите изделия, которые едут сейчас.",
+        office_required: "Выберите офис.",
+        office_not_found: "Такого офиса нет.",
+        company_not_found: "Компания не найдена в этом офисе.",
+        contact_not_found: "Клиент не найден в этом офисе.",
+        partner_not_found: "Партнёр не найден в этом офисе.",
         reason_required_partial: "Укажите причину.",
       },
     },
@@ -1126,6 +1132,14 @@ export const russianCrmMessages = {
       change_source: "Уточнить",
       source_changed: "Источник изменён",
       partner: "Партнёр",
+    },
+    offices: {
+      label: "Офис",
+      all: "Все офисы",
+      none: "Все офисы (без своего офиса)",
+      choose: "Выберите офис",
+      total: "Общая",
+      help: "Человек из офиса видит только сделки, клиентов и задачи своего офиса. Цеха, монтажники, владелец и администратор работают со всеми офисами.",
     },
     lead_form: {
       title: "Новая заявка",

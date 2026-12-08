@@ -6,6 +6,7 @@ import {
   Phone,
   User,
 } from "lucide-react";
+import { OfficeBadge } from "../offices/OfficeBadge";
 import { useTranslate } from "ra-core";
 import { Button } from "@/components/ui/button";
 
@@ -48,6 +49,7 @@ export const InstallJobCard = ({
 
   return (
     <div className="flex flex-col gap-2 text-left">
+      <OfficeBadge officeId={job.office_id} />
       <div className="flex items-start justify-between gap-2">
         <p className="break-words text-sm font-semibold">{job.name}</p>
         {job.urgent && job.install_status !== "done" && (

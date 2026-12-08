@@ -156,6 +156,11 @@ const KNOWN_ERRORS = new Set([
   "invalid_items",
   "no_remainder",
   "items_required",
+  "office_required",
+  "office_not_found",
+  "company_not_found",
+  "contact_not_found",
+  "partner_not_found",
 ]);
 
 export type CommandErrorView =

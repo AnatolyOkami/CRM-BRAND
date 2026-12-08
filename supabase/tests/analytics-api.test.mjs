@@ -3,13 +3,23 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 
-import { API, PUB, RUN, rest, rpc, setupUsers, users } from "./helpers.mjs";
+import {
+  API,
+  offices,
+  PUB,
+  RUN,
+  rest,
+  rpc,
+  setupUsers,
+  users,
+} from "./helpers.mjs";
 
 before(setupUsers);
 
 const newDeal = async (name, amount, owner = "m1") => {
   const created = await rpc(users[owner].token, "create_manual_deal", {
     p_name: name,
+    p_office_id: offices.brend,
     p_new_contact: { first_name: name, last_name: "Плательщиков" },
     ...(amount === undefined ? {} : { p_amount: amount }),
   });

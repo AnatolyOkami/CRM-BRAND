@@ -27,7 +27,17 @@ export type SalesFormData = {
   disabled: boolean;
 };
 
+/** An office (brand) of the company: it has its own people and deals, the workshops are shared. */
+export type Office = {
+  code: string;
+  name: string;
+  position: number;
+  is_active: boolean;
+} & Pick<RaRecord, "id">;
+
 export type Sale = {
+  /** The office of the person; empty for somebody who works for every office */
+  office_id?: Identifier | null;
   first_name: string;
   last_name: string;
   administrator: boolean;
@@ -115,6 +125,7 @@ export type ContactNote = {
 } & Pick<RaRecord, "id">;
 
 export type Deal = {
+  office_id: Identifier;
   name: string;
   company_id: Identifier;
   contact_ids: Identifier[];
@@ -171,6 +182,7 @@ export type ProductionShop = "typography" | "wide-format" | "signs";
  * It holds no price and no contact of the customer.
  */
 export type ProductionOrder = {
+  office_id: Identifier;
   deal_id: Identifier;
   shop: ProductionShop;
   /** 1 for the first task of the deal in the workshop, 2 and more for the re-orders */
@@ -223,6 +235,7 @@ export type OrderDelivery = "install" | "pickup";
 /** A person of the company with the working roles: the names of the dropdowns. */
 export type StaffMember = {
   id: Identifier;
+  office_id?: Identifier | null;
   first_name: string;
   last_name: string;
   roles: StaffRole[];
@@ -231,6 +244,7 @@ export type StaffMember = {
 /** A job of the installers: a deal that went to the workshops, with what is ready. */
 export type InstallJob = {
   deal_id: Identifier;
+  office_id: Identifier;
   name: string;
   install_status: InstallStatus;
   install_address: string | null;
@@ -351,6 +365,7 @@ export type LeadSource = {
 
 /** A partner link (short public form) or the website connection that sends leads in. */
 export type LeadPartner = {
+  office_id: Identifier;
   name: string;
   kind: "partner" | "website";
   source: DealSource;
@@ -445,6 +460,8 @@ export type ManualDealData = {
   categories?: string[];
   amount?: number | null;
   assign_to_me?: boolean;
+  /** Needed from somebody who works for every office; a person of one office always creates for the own */
+  office_id?: Identifier | null;
 };
 
 export type DealNote = {

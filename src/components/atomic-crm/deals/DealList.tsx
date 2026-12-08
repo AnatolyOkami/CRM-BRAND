@@ -27,6 +27,7 @@ import { DealEdit } from "./DealEdit";
 import { DealEmpty } from "./DealEmpty";
 import { DealListContent } from "./DealListContent";
 import { DealShow } from "./DealShow";
+import { OfficeFilterInput } from "../offices/OfficeFilterInput";
 import { OnlyMineInput } from "./OnlyMineInput";
 
 const DealList = () => {
@@ -76,6 +77,7 @@ const DealList = () => {
           ) : (
             <OnlyMineInput source="sales_id" alwaysOn />
           ),
+          <OfficeFilterInput source="office_id" alwaysOn />,
         ]),
   ];
 

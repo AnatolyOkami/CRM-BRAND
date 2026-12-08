@@ -5,6 +5,7 @@ import { before, describe, it } from "node:test";
 
 import {
   API,
+  offices,
   PUB,
   RUN,
   SECRET,
@@ -21,6 +22,7 @@ before(setupUsers);
 const orderDeal = async (name, owner = "m1") => {
   const created = await rpc(users[owner].token, "create_manual_deal", {
     p_name: name,
+    p_office_id: offices.brend,
     p_new_contact: { first_name: name, last_name: "Клиентов" },
     p_amount: 100000,
   });

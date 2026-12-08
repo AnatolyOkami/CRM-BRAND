@@ -1,4 +1,5 @@
 import { Draggable, Droppable } from "@hello-pangea/dnd";
+import { OfficeBadge } from "../offices/OfficeBadge";
 import { keepPreviousData } from "@tanstack/react-query";
 import { MessageSquare, Paperclip } from "lucide-react";
 import { useGetList, useTranslate } from "ra-core";
@@ -133,6 +134,7 @@ export const TaskCard = ({ order }: { order: ProductionOrder }) => {
   });
   return (
     <div className="flex flex-col gap-1">
+      <OfficeBadge officeId={order.office_id} />
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold">
           {translate("crm.order.number", { number: order.deal_id })}
