@@ -114,6 +114,7 @@ export const buildDeal = (overrides: Partial<Deal> = {}): Deal => ({
   archived_at: undefined,
   categories: ["other"],
   company_id: 1,
+  office_id: 1,
   contact_ids: [],
   created_at: "2025-01-01T09:00:00.000Z",
   description: "",
