@@ -244,6 +244,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/sales/StaffOfficeInput.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/sales/SalesList.tsx",
           "type": "registry:component"
         },
@@ -481,6 +485,38 @@
         },
         {
           "path": "src/components/atomic-crm/production/MobileProduction.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/useOffices.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/useNeedsOffice.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/useBranding.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/officeLogos.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/officeColors.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/OfficeSelect.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/OfficeFilterInput.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/offices/OfficeBadge.tsx",
           "type": "registry:component"
         },
         {
@@ -1253,6 +1289,14 @@
         },
         {
           "path": "src/components/atomic-crm/analytics/financeUtils.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/analytics/OfficeTabs.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/analytics/OfficeComparison.tsx",
           "type": "registry:component"
         },
         {

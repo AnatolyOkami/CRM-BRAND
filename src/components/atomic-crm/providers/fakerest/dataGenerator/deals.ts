@@ -29,6 +29,7 @@ export const generateDeals = (db: Db): Deal[] => {
 
     return {
       id,
+      office_id: 1,
       name: lowercaseName[0].toUpperCase() + lowercaseName.slice(1),
       company_id: company.id,
       contact_ids: contacts.map((contact) => contact.id),
