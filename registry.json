@@ -688,6 +688,14 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/leads/newLeadSound.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/leads/newLead.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/leads/leadSourceUtils.ts",
           "type": "registry:component"
         },
@@ -701,6 +709,10 @@
         },
         {
           "path": "src/components/atomic-crm/leads/PartnerLeadForm.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/leads/NewLeadAlert.tsx",
           "type": "registry:component"
         },
         {
