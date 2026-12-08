@@ -677,6 +677,7 @@ export const englishCrmMessages = {
     },
     analytics: {
       title: "Analytics",
+      by_office: { title: "By office" },
       summary: {
         in_work: "Deals in work",
         in_work_amount: "Amount in work",
@@ -880,6 +881,11 @@ export const englishCrmMessages = {
         no_remainder:
           "Every item is ready: this is a full departure, not a partial one.",
         items_required: "Choose the items that go now.",
+        office_required: "Choose an office.",
+        office_not_found: "There is no such office.",
+        company_not_found: "The company is not found in this office.",
+        contact_not_found: "The customer is not found in this office.",
+        partner_not_found: "The partner is not found in this office.",
         reason_required_partial: "Write the reason.",
       },
     },
@@ -1130,6 +1136,14 @@ export const englishCrmMessages = {
       change_source: "Clarify",
       source_changed: "The source is changed",
       partner: "Partner",
+    },
+    offices: {
+      label: "Office",
+      all: "All offices",
+      none: "All offices (no office of their own)",
+      choose: "Choose an office",
+      total: "Total",
+      help: "A person of an office sees only the deals, customers and tasks of that office. The workshops, the installers, the owner and the administrator work with every office.",
     },
     lead_form: {
       title: "New request",

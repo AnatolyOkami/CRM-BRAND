@@ -22,7 +22,7 @@ import {
   hasSalesRole,
   isSalesHead,
 } from "../providers/commons/canAccess";
-import { useConfigurationContext } from "../root/ConfigurationContext";
+import { useBranding } from "../offices/useBranding";
 
 interface MenuItem {
   to: string;
@@ -75,7 +75,7 @@ const SALES_ITEMS: MenuItem[] = [
  * enforces the same rules, the menu only hides what a person cannot use.
  */
 export const SideMenu = () => {
-  const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
+  const { darkModeLogo, lightModeLogo, title } = useBranding();
   const { identity } = useGetIdentity();
   const location = useLocation();
   const translate = useTranslate();
@@ -103,12 +103,12 @@ export const SideMenu = () => {
       >
         {/* The logo carries the company name, so there is no separate title text */}
         <img
-          className="[.light_&]:hidden h-auto w-full"
+          className="[.light_&]:hidden h-12 w-full object-contain object-left"
           src={darkModeLogo}
           alt={title}
         />
         <img
-          className="[.dark_&]:hidden h-auto w-full"
+          className="[.dark_&]:hidden h-12 w-full object-contain object-left"
           src={lightModeLogo}
           alt={title}
         />

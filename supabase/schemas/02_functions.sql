@@ -556,6 +556,38 @@ CREATE OR REPLACE FUNCTION "private"."is_installer"() RETURNS boolean
   select private.has_role('installer')
 $$;
 
+-- The office of the signed-in person: 0 for somebody who works for every office (the owner, the administrator,
+-- the workshops and the installers), the office id for the people of one office, null when nobody is signed in
+CREATE OR REPLACE FUNCTION "private"."office_scope"() RETURNS bigint
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select coalesce(s.office_id, 0) from public.sales s where s.user_id = (select auth.uid()) and not s.disabled
+$$;
+
+CREATE OR REPLACE FUNCTION "private"."can_access_office"("p_office_id" bigint) RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select coalesce((select s.office_id is null or s.office_id = p_office_id
+                   from public.sales s where s.user_id = (select auth.uid()) and not s.disabled), false)
+$$;
+
+-- A person of one office creates data for that office only; the others (and the service role) name the office
+CREATE OR REPLACE FUNCTION "public"."set_office_default"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_scope bigint := private.office_scope();
+begin
+  if v_scope is not null and v_scope > 0 then
+    new.office_id := v_scope;
+  end if;
+  return new;
+end;
+$$;
+
 -- Moment of the first reply deadline: first_response_minutes of working time after p_received
 CREATE OR REPLACE FUNCTION "private"."compute_first_response_due"("p_received" timestamp with time zone) RETURNS timestamp with time zone
     LANGUAGE "plpgsql" STABLE
@@ -663,7 +695,7 @@ declare
   v_contact_id bigint;
   v_task_id bigint;
 begin
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
 
   update public.deals
     set sales_id = p_owner,
@@ -748,6 +780,7 @@ begin
      or new.install_urgent_at is distinct from old.install_urgent_at
      or new.install_urgent_by is distinct from old.install_urgent_by
      or new.partner_id is distinct from old.partner_id
+     or new.office_id is distinct from old.office_id
      or new.intake_key is distinct from old.intake_key
      or new.utm is distinct from old.utm
      or new.lost_reason is distinct from old.lost_reason
@@ -783,7 +816,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -807,7 +840,7 @@ begin
 
   v_task_id := private.apply_claim(p_deal_id, v_me, v_me, 'claimed');
 
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   return private.command_store(v_uid, p_request_key, 'claim_deal', p_deal_id, jsonb_build_object(
     'deal_id', v_deal.id, 'version', v_deal.version, 'stage', v_deal.stage, 'sales_id', v_deal.sales_id,
     'task_id', v_task_id, 'replayed', false));
@@ -851,7 +884,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -945,7 +978,7 @@ begin
     end if;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   return private.command_store(v_uid, p_request_key, 'transition_deal', p_deal_id, jsonb_build_object(
     'deal_id', v_deal.id, 'version', v_deal.version, 'stage', v_deal.stage, 'index', v_deal.index,
     'sales_id', v_deal.sales_id, 'replayed', false));
@@ -978,7 +1011,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -1020,14 +1053,14 @@ begin
     end if;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   return private.command_store(v_uid, p_request_key, 'assign_deal', p_deal_id, jsonb_build_object(
     'deal_id', v_deal.id, 'version', v_deal.version, 'stage', v_deal.stage, 'sales_id', v_deal.sales_id,
     'task_id', v_task_id, 'replayed', false));
 end;
 $$;
 
-CREATE OR REPLACE FUNCTION "public"."create_manual_deal"("p_name" "text", "p_contact_id" bigint DEFAULT NULL::bigint, "p_new_contact" "jsonb" DEFAULT NULL::"jsonb", "p_company_id" bigint DEFAULT NULL::bigint, "p_description" "text" DEFAULT NULL::"text", "p_source" "text" DEFAULT 'other'::"text", "p_received_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_categories" "text"[] DEFAULT NULL::"text"[], "p_amount" bigint DEFAULT NULL::bigint, "p_assign_to_me" boolean DEFAULT true, "p_request_key" "text" DEFAULT NULL::"text") RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."create_manual_deal"("p_name" "text", "p_contact_id" bigint DEFAULT NULL::bigint, "p_new_contact" "jsonb" DEFAULT NULL::"jsonb", "p_company_id" bigint DEFAULT NULL::bigint, "p_description" "text" DEFAULT NULL::"text", "p_source" "text" DEFAULT 'other'::"text", "p_received_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_categories" "text"[] DEFAULT NULL::"text"[], "p_amount" bigint DEFAULT NULL::bigint, "p_assign_to_me" boolean DEFAULT true, "p_request_key" "text" DEFAULT NULL::"text", "p_office_id" bigint DEFAULT NULL::bigint) RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -1047,6 +1080,8 @@ declare
   v_version integer;
   v_stage text;
   v_owner bigint;
+  v_scope bigint := private.office_scope();
+  v_office bigint;
 begin
   if v_uid is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
@@ -1063,6 +1098,11 @@ begin
   if p_source is null or not exists (select 1 from public.lead_sources ls where ls.code = p_source and ls.is_active) then
     raise exception 'invalid_source' using errcode = 'PT422';
   end if;
+  -- a person of one office creates deals of that office; the owner and the administrator name the office
+  v_office := case when v_scope > 0 then v_scope else p_office_id end;
+  if v_office is null or not exists (select 1 from public.offices o where o.id = v_office and o.is_active) then
+    raise exception 'office_required' using errcode = 'PT422';
+  end if;
   if v_received > now() + interval '5 minutes' then
     raise exception 'received_at_in_future' using errcode = 'PT422';
   end if;
@@ -1070,8 +1110,11 @@ begin
     raise exception 'name_required' using errcode = 'PT422';
   end if;
 
+  if p_company_id is not null and not exists (select 1 from public.companies co where co.id = p_company_id and co.office_id is not distinct from v_office) then
+    raise exception 'company_not_found' using errcode = 'PT404';
+  end if;
   if v_contact_id is not null then
-    if not exists (select 1 from public.contacts c where c.id = v_contact_id) then
+    if not exists (select 1 from public.contacts c where c.id = v_contact_id and c.office_id is not distinct from v_office) then
       raise exception 'contact_not_found' using errcode = 'PT404';
     end if;
   elsif p_new_contact is not null then
@@ -1083,7 +1126,7 @@ begin
       raise exception 'contact_required' using errcode = 'PT422';
     end if;
     -- A customer without a name gets a technical label instead of an invented one
-    insert into public.contacts (first_name, last_name, email_jsonb, phone_jsonb, company_id, sales_id, first_seen, last_seen, status)
+    insert into public.contacts (first_name, last_name, email_jsonb, phone_jsonb, company_id, sales_id, first_seen, last_seen, status, office_id)
     values (
       coalesce(v_first, case when v_last is null then 'Клиент' end, ''),
       coalesce(v_last, ''),
@@ -1093,7 +1136,8 @@ begin
       v_me,
       now(),
       now(),
-      'cold'
+      'cold',
+      v_office
     )
     returning id into v_contact_id;
   else
@@ -1101,7 +1145,7 @@ begin
   end if;
 
   perform set_config('crm.keep_unassigned', 'on', true);
-  insert into public.deals (name, company_id, contact_ids, categories, stage, description, amount, source, received_at, first_response_due_at, sales_id, index)
+  insert into public.deals (name, company_id, contact_ids, categories, stage, description, amount, source, received_at, first_response_due_at, sales_id, index, office_id)
   values (
     v_name,
     p_company_id,
@@ -1114,7 +1158,8 @@ begin
     v_received,
     private.compute_first_response_due(v_received),
     null,
-    (select coalesce(max(d.index), -1) + 1 from public.deals d where d.stage = 'opportunity' and d.archived_at is null)
+    (select coalesce(max(d.index), -1) + 1 from public.deals d where d.stage = 'opportunity' and d.archived_at is null),
+    v_office
   )
   returning id into v_deal_id;
   perform set_config('crm.keep_unassigned', 'off', true);
@@ -1157,7 +1202,9 @@ begin
 
   -- The owner and the office head manage the people of the company, which the server knows as the administrator flag.
   -- The flag is taken away from somebody who holds neither role, unless that would leave the company without an administrator.
-  if 'owner' = any (coalesce(p_roles, '{}'::text[])) or 'office_head' = any (coalesce(p_roles, '{}'::text[])) then
+  -- Only somebody who works for every office (no office of their own) holds the flag: an office head manages the office.
+  if (select s.office_id is null from public.sales s where s.id = p_sales_id)
+     and ('owner' = any (coalesce(p_roles, '{}'::text[])) or 'office_head' = any (coalesce(p_roles, '{}'::text[]))) then
     update public.sales set administrator = true where id = p_sales_id and not administrator;
   elsif exists (select 1 from public.sales a where a.administrator and a.id <> p_sales_id and not a.disabled)
         and private.current_sales_id() is distinct from p_sales_id then
@@ -1169,6 +1216,30 @@ $$;
 --
 -- Production handoff, workshop board and notifications
 --
+
+-- An administrator puts a person into an office; a person without an office works for every office
+CREATE OR REPLACE FUNCTION "public"."set_staff_office"("p_sales_id" bigint, "p_office_id" bigint) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if not (public.is_admin() or private.has_role('owner')) then
+    raise exception 'forbidden' using errcode = 'PT403';
+  end if;
+  if not exists (select 1 from public.sales s where s.id = p_sales_id) then
+    raise exception 'sales_not_found' using errcode = 'PT404';
+  end if;
+  if p_office_id is not null and not exists (select 1 from public.offices o where o.id = p_office_id) then
+    raise exception 'office_not_found' using errcode = 'PT404';
+  end if;
+  update public.sales set office_id = p_office_id where id = p_sales_id;
+  -- the people of one office do not manage the people of the company
+  if p_office_id is not null and not exists (select 1 from public.staff_roles r where r.sales_id = p_sales_id and r.role = 'owner') then
+    update public.sales set administrator = false where id = p_sales_id and administrator
+      and exists (select 1 from public.sales a where a.administrator and a.id <> p_sales_id and not a.disabled);
+  end if;
+end;
+$$;
 
 CREATE OR REPLACE FUNCTION "private"."is_production_staff"() RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
@@ -1210,7 +1281,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_order from public.production_orders where id = p_order_id for update;
+  select * into v_order from public.production_orders where id = p_order_id and private.can_access_office(office_id) for update;
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
   end if;
@@ -1356,7 +1427,7 @@ begin
   end if;
 
   -- The lock serializes the payments of one deal: two refunds cannot both pass the check below
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -1391,7 +1462,7 @@ $$;
 -- Totals of the analytics screen over the WHOLE selection, not over a page. It reads the view with the
 -- rights of the caller, so the numbers follow the same filters and rights as the table.
 -- "In work" is every open deal: closed (lost) and finished (won) deals are left out of it.
-CREATE OR REPLACE FUNCTION "public"."deals_finance_summary"("p_stages" "text"[] DEFAULT NULL::"text"[], "p_sales_id" bigint DEFAULT NULL::bigint, "p_closing_from" "date" DEFAULT NULL::"date", "p_closing_to" "date" DEFAULT NULL::"date") RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."deals_finance_summary"("p_stages" "text"[] DEFAULT NULL::"text"[], "p_sales_id" bigint DEFAULT NULL::bigint, "p_closing_from" "date" DEFAULT NULL::"date", "p_closing_to" "date" DEFAULT NULL::"date", "p_office_id" bigint DEFAULT NULL::bigint) RETURNS "jsonb"
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
     AS $$
@@ -1410,6 +1481,7 @@ CREATE OR REPLACE FUNCTION "public"."deals_finance_summary"("p_stages" "text"[] 
     and (p_sales_id is null or f.sales_id = p_sales_id)
     and (p_closing_from is null or f.expected_closing_date >= p_closing_from)
     and (p_closing_to is null or f.expected_closing_date <= p_closing_to)
+    and (p_office_id is null or f.office_id = p_office_id)
 $$;
 
 -- Who may edit the lead sources and the partner links: administrators and the sales head
@@ -1445,7 +1517,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -1465,7 +1537,7 @@ begin
       'Источник: ' || coalesce(v_old_label, v_deal.source) || ' → ' || v_new_label);
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   return private.command_store(v_uid, p_request_key, 'set_deal_source', p_deal_id, jsonb_build_object(
     'deal_id', v_deal.id, 'version', v_deal.version, 'source', v_deal.source, 'replayed', false));
 end;
@@ -1508,7 +1580,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -1540,7 +1612,7 @@ begin
   perform private.log_deal_event(p_deal_id, 'call', v_deal.stage, v_deal.stage, v_deal.sales_id, v_deal.sales_id, v_me,
     left(v_result, 200));
 
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   return private.command_store(v_uid, p_request_key, 'log_call_result', p_deal_id, jsonb_build_object(
     'deal_id', v_deal.id, 'version', v_deal.version, 'note_id', v_note_id, 'task_id', v_task_id, 'replayed', false));
 end;
@@ -1619,9 +1691,9 @@ begin
     v_other := v_contact;
   end if;
 
-  insert into public.contacts (first_name, last_name, email_jsonb, phone_jsonb, background, first_seen, last_seen, status)
+  insert into public.contacts (first_name, last_name, email_jsonb, phone_jsonb, background, first_seen, last_seen, status, office_id)
   values (coalesce(v_name, 'Клиент'), '', v_email, v_phone,
-    case when v_other is null then null else 'Контакт из формы: ' || v_other end, now(), now(), 'cold')
+    case when v_other is null then null else 'Контакт из формы: ' || v_other end, now(), now(), 'cold', v_partner.office_id)
   returning id into v_contact_id;
 
   v_title := case
@@ -1630,7 +1702,7 @@ begin
     else v_desc end;
 
   perform set_config('crm.keep_unassigned', 'on', true);
-  insert into public.deals (name, contact_ids, stage, description, source, received_at, first_response_due_at, sales_id, index, partner_id, intake_key, utm)
+  insert into public.deals (name, contact_ids, stage, description, source, received_at, first_response_due_at, sales_id, index, partner_id, intake_key, utm, office_id)
   values (
     v_title,
     array[v_contact_id],
@@ -1643,7 +1715,8 @@ begin
     (select coalesce(max(d.index), -1) + 1 from public.deals d where d.stage = 'opportunity' and d.archived_at is null),
     v_partner.id,
     v_key,
-    v_utm
+    v_utm,
+    v_partner.office_id
   )
   returning id into v_deal_id;
   perform set_config('crm.keep_unassigned', 'off', true);
@@ -1655,13 +1728,15 @@ end;
 $$;
 
 -- Creates or edits a partner link / website connection. The signing secret of a website is shown once, on creation.
-CREATE OR REPLACE FUNCTION "public"."save_lead_partner"("p_id" bigint, "p_name" "text", "p_kind" "text", "p_source" "text", "p_is_active" boolean DEFAULT true) RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."save_lead_partner"("p_id" bigint, "p_name" "text", "p_kind" "text", "p_source" "text", "p_is_active" boolean DEFAULT true, "p_office_id" bigint DEFAULT NULL::bigint) RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
 declare
   v_partner public.lead_partners%rowtype;
   v_secret text;
+  v_scope bigint := private.office_scope();
+  v_office bigint;
 begin
   if not private.can_manage_intake() then
     raise exception 'forbidden' using errcode = 'PT403';
@@ -1674,8 +1749,13 @@ begin
     if p_kind is null or p_kind not in ('partner', 'website') then
       raise exception 'invalid_kind' using errcode = 'PT422';
     end if;
-    insert into public.lead_partners (name, kind, source, is_active)
-    values (btrim(coalesce(p_name, '')), p_kind, p_source, coalesce(p_is_active, true))
+    -- a partner brings the leads of one office: the office head names his own, the administrator chooses
+    v_office := case when v_scope > 0 then v_scope else p_office_id end;
+    if v_office is null or not exists (select 1 from public.offices o where o.id = v_office and o.is_active) then
+      raise exception 'office_required' using errcode = 'PT422';
+    end if;
+    insert into public.lead_partners (name, kind, source, is_active, office_id)
+    values (btrim(coalesce(p_name, '')), p_kind, p_source, coalesce(p_is_active, true), v_office)
     returning * into v_partner;
     if v_partner.kind = 'website' then
       v_secret := encode(extensions.gen_random_bytes(24), 'hex');
@@ -1684,7 +1764,7 @@ begin
   else
     update public.lead_partners
       set name = btrim(coalesce(p_name, '')), source = p_source, is_active = coalesce(p_is_active, true)
-      where id = p_id
+      where id = p_id and private.can_access_office(office_id)
       returning * into v_partner;
     if not found then
       raise exception 'partner_not_found' using errcode = 'PT404';
@@ -1706,7 +1786,7 @@ begin
   if not private.can_manage_intake() then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
-  if not exists (select 1 from public.lead_partners p where p.id = p_id and p.kind = 'website') then
+  if not exists (select 1 from public.lead_partners p where p.id = p_id and p.kind = 'website' and private.can_access_office(p.office_id)) then
     raise exception 'partner_not_found' using errcode = 'PT404';
   end if;
   insert into private.lead_partner_secrets (partner_id, secret) values (p_id, v_secret)
@@ -1785,7 +1865,7 @@ begin
   end if;
 
   -- the lock serializes the sendings of one deal: two identical requests give one task
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -1858,12 +1938,13 @@ begin
   from public.staff_roles r join public.sales s on s.id = r.sales_id
   where r.role = 'shop_' || replace(p_shop, '-', '_') and not s.disabled;
 
-  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by, assignee_id, delivery)
+  insert into public.production_orders (deal_id, shop, sequence, product_name, instructions, due_date, one_c_number, customer_name, files_count, links_count, handed_off_by, assignee_id, delivery, office_id)
   values (p_deal_id, p_shop, v_seq, v_name, v_instructions, p_due_date,
           case when p_shop = 'typography' then v_one_c end, coalesce(v_customer, ''),
           jsonb_array_length(v_files), jsonb_array_length(v_links), v_me, v_assignee,
           -- the typography is picked up, the wide format and the signs are mounted; the manager may change it
-          case when p_shop = 'typography' then 'pickup' else 'install' end)
+          case when p_shop = 'typography' then 'pickup' else 'install' end,
+          v_deal.office_id)
   returning * into v_order;
 
   insert into public.production_order_materials (order_id, kind, file_path, file_name, file_size, mime_type)
@@ -1914,7 +1995,7 @@ begin
   if v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -1965,7 +2046,7 @@ begin
   if not found then
     raise exception 'material_not_found' using errcode = 'PT404';
   end if;
-  select * into v_deal from public.deals where id = v_row.deal_id;
+  select * into v_deal from public.deals where id = v_row.deal_id and private.can_access_office(office_id);
   if not (private.is_sales_staff()
           or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
     raise exception 'forbidden' using errcode = 'PT403';
@@ -2000,7 +2081,7 @@ begin
   if v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2056,7 +2137,7 @@ begin
   if not found then
     raise exception 'part_not_found' using errcode = 'PT404';
   end if;
-  select * into v_deal from public.deals where id = v_part.deal_id;
+  select * into v_deal from public.deals where id = v_part.deal_id and private.can_access_office(office_id);
   if not (private.is_sales_staff()
           or (private.is_designer() and v_deal.stage in ('design-task', 'design-in-progress', 'design-ready', 'approval', 'approved'))) then
     raise exception 'forbidden' using errcode = 'PT403';
@@ -2080,7 +2161,7 @@ begin
   if v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2119,7 +2200,7 @@ declare
   v_deal public.deals%rowtype;
   v_task bigint;
 begin
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   select t.id into v_task from public.tasks t where t.deal_id = p_deal_id and t.type = 'payment' and t.done_date is null;
   if v_task is null then
     if v_deal.contact_ids is null or array_length(v_deal.contact_ids, 1) is null then
@@ -2158,7 +2239,7 @@ begin
   if p_due_at is null then
     raise exception 'payment_due_required' using errcode = 'PT422';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2187,11 +2268,13 @@ begin
   end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'id', s.id, 'first_name', s.first_name, 'last_name', s.last_name,
+      'id', s.id, 'first_name', s.first_name, 'last_name', s.last_name, 'office_id', s.office_id,
       'roles', (select coalesce(jsonb_agg(r.role order by r.role), '[]'::jsonb) from public.staff_roles r where r.sales_id = s.id)
     ) order by s.first_name, s.last_name, s.id)
     from public.sales s
     where not s.disabled and exists (select 1 from public.staff_roles r where r.sales_id = s.id)
+      -- a person of one office sees the colleagues of the office and the people who work for every office
+      and (s.office_id is null or private.can_access_office(s.office_id))
   ), '[]'::jsonb);
 end;
 $$;
@@ -2221,7 +2304,7 @@ begin
     return v_res;
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2259,7 +2342,7 @@ begin
     perform private.log_deal_event(p_deal_id, 'assigned', v_deal.stage, v_deal.stage, v_deal.sales_id, p_sales_id, v_me, null);
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id);
   return private.command_store(v_uid, p_request_key, 'set_deal_responsible', p_deal_id, jsonb_build_object(
     'deal_id', v_deal.id, 'version', v_deal.version, 'stage', v_deal.stage, 'sales_id', v_deal.sales_id,
     'task_id', v_task_id, 'replayed', false));
@@ -2277,7 +2360,7 @@ begin
   if (select auth.uid()) is null or private.current_sales_id() is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  select * into v_order from public.production_orders where id = p_order_id for update;
+  select * into v_order from public.production_orders where id = p_order_id and private.can_access_office(office_id) for update;
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
   end if;
@@ -2312,7 +2395,7 @@ begin
   if (select auth.uid()) is null or v_me is null then
     raise exception 'not_authenticated' using errcode = 'PT401';
   end if;
-  select * into v_order from public.production_orders where id = p_order_id;
+  select * into v_order from public.production_orders where id = p_order_id and private.can_access_office(office_id);
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
   end if;
@@ -2369,6 +2452,7 @@ begin
         case when d.install_urgent then 0 else 1 end as urgent_key,
         jsonb_build_object(
           'deal_id', d.id,
+          'office_id', d.office_id,
           'name', d.name,
           'install_status', coalesce(d.install_status, 'to-plan'),
           'install_address', d.install_address,
@@ -2410,6 +2494,7 @@ begin
         left join public.sales i on i.id = d.installer_id
         left join public.sales u on u.id = d.install_urgent_by
       where d.archived_at is null
+        and private.can_access_office(d.office_id)
         and d.stage <> 'lost'
         and exists (select 1 from public.production_orders o where o.deal_id = d.id and o.delivery = 'install')
         and (d.install_status is distinct from 'done' or d.updated_at > now() - interval '14 days')
@@ -2439,7 +2524,7 @@ begin
     raise exception 'invalid_status' using errcode = 'PT422';
   end if;
 
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2522,7 +2607,7 @@ begin
   if p_delivery is null or p_delivery not in ('install', 'pickup') then
     raise exception 'invalid_delivery' using errcode = 'PT422';
   end if;
-  select * into v_order from public.production_orders where id = p_order_id for update;
+  select * into v_order from public.production_orders where id = p_order_id and private.can_access_office(office_id) for update;
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
   end if;
@@ -2570,7 +2655,7 @@ begin
   if not private.is_sales_staff() then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
-  select * into v_order from public.production_orders where id = p_order_id for update;
+  select * into v_order from public.production_orders where id = p_order_id and private.can_access_office(office_id) for update;
   if not found then
     raise exception 'order_not_found' using errcode = 'PT404';
   end if;
@@ -2616,7 +2701,7 @@ begin
   if p_urgent is null then
     raise exception 'invalid_urgent' using errcode = 'PT422';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2664,7 +2749,7 @@ begin
   if cardinality(v_ids) = 0 then
     raise exception 'items_required' using errcode = 'PT422';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2709,7 +2794,7 @@ begin
   if not (v_sales or private.is_installer()) then
     raise exception 'forbidden' using errcode = 'PT403';
   end if;
-  select * into v_deal from public.deals where id = p_deal_id for update;
+  select * into v_deal from public.deals where id = p_deal_id and private.can_access_office(office_id) for update;
   if not found or v_deal.archived_at is not null then
     raise exception 'deal_not_found' using errcode = 'PT404';
   end if;
@@ -2734,7 +2819,7 @@ $$;
 
 -- The numbers over the board: how many open deals sit in every stage and for what amount. It runs with the rights of the
 -- caller, so a person sees the numbers of the deals the person may see.
-CREATE OR REPLACE FUNCTION "public"."deals_stage_summary"() RETURNS jsonb
+CREATE OR REPLACE FUNCTION "public"."deals_stage_summary"("p_office_id" bigint DEFAULT NULL::bigint) RETURNS jsonb
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
     AS $$
@@ -2742,7 +2827,7 @@ CREATE OR REPLACE FUNCTION "public"."deals_stage_summary"() RETURNS jsonb
   from (
     select d.stage, count(*)::int as cnt, coalesce(sum(d.amount), 0)::bigint as amount
     from public.deals d
-    where d.archived_at is null
+    where d.archived_at is null and (p_office_id is null or d.office_id = p_office_id)
     group by d.stage
   ) s
 $$;

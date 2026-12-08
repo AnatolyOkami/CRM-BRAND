@@ -55,6 +55,8 @@ export interface FinanceFilters {
   salesId: string | number | null;
   closingFrom: string;
   closingTo: string;
+  /** The office of a tab of the owner; null adds up every office */
+  officeId: string | number | null;
 }
 
 export const emptyFinanceFilters: FinanceFilters = {
@@ -62,6 +64,7 @@ export const emptyFinanceFilters: FinanceFilters = {
   salesId: null,
   closingFrom: "",
   closingTo: "",
+  officeId: null,
 };
 
 export const statusToStages = (
@@ -83,6 +86,7 @@ export const toListFilter = (
     "archived_at@is": null,
     ...(stages ? { "stage@in": `(${stages.join(",")})` } : {}),
     ...(filters.salesId != null ? { sales_id: filters.salesId } : {}),
+    ...(filters.officeId != null ? { office_id: filters.officeId } : {}),
     ...(filters.closingFrom
       ? { "expected_closing_date@gte": filters.closingFrom }
       : {}),
@@ -100,4 +104,5 @@ export const toSummaryArgs = (
   salesId: filters.salesId,
   closingFrom: filters.closingFrom || null,
   closingTo: filters.closingTo || null,
+  officeId: filters.officeId,
 });

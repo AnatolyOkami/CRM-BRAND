@@ -153,7 +153,8 @@ select
     case when o.total = 0 then null when o.ready = o.total then 'ready' else 'in-progress' end as order_stage,
     o.total as orders_total,
     o.ready as orders_ready,
-    o.due as order_due_date
+    o.due as order_due_date,
+    d.office_id
 from public.deals d
     left join public.companies co on co.id = d.company_id
     left join public.contacts c on c.id = d.contact_ids[1]

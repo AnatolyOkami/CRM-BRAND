@@ -323,6 +323,7 @@ const getDataProviderWithCustomMethods = () => {
       kind,
       source,
       isActive,
+      officeId,
     }: SaveLeadPartnerParams) {
       return callCommand<SavedLeadPartner>("save_lead_partner", {
         p_id: id,
@@ -330,6 +331,7 @@ const getDataProviderWithCustomMethods = () => {
         p_kind: kind,
         p_source: source,
         p_is_active: isActive,
+        p_office_id: officeId ?? null,
       });
     },
     async rotateLeadPartnerSecret(id: Identifier) {
@@ -579,6 +581,7 @@ const getDataProviderWithCustomMethods = () => {
           p_sales_id: args.salesId,
           p_closing_from: args.closingFrom,
           p_closing_to: args.closingTo,
+          p_office_id: args.officeId,
         },
       );
       if (error) throw error;
@@ -664,10 +667,20 @@ const getDataProviderWithCustomMethods = () => {
         p_source: data.source,
         p_received_at: data.received_at ?? null,
         p_categories: data.categories?.length ? data.categories : null,
+        p_office_id: data.office_id ?? null,
         p_amount: data.amount ?? null,
         p_assign_to_me: data.assign_to_me ?? true,
         p_request_key: requestKey,
       });
+    },
+    async setStaffOffice(salesId: Identifier, officeId: Identifier | null) {
+      const { error } = await getSupabaseClient().rpc("set_staff_office", {
+        p_sales_id: salesId,
+        p_office_id: officeId,
+      });
+      if (error) {
+        throw new DealCommandError(error.message);
+      }
     },
     async setStaffRoles(salesId: Identifier, roles: StaffRole[]) {
       const { error } = await getSupabaseClient().rpc("set_staff_roles", {

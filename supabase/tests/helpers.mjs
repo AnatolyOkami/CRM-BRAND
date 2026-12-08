@@ -46,6 +46,8 @@ export const rpc = (token, name, args) =>
   rest(token, "POST", `/rest/v1/rpc/${name}`, args);
 
 export const users = {};
+// Ids of the offices by code (brend, mix, project), filled by setupUsers
+export const offices = {};
 
 const adminHeaders = {
   apikey: SECRET,
@@ -128,6 +130,24 @@ export const setupUsers = async () => {
   for (const [key, list] of Object.entries(roles)) {
     assert.equal((await setRoles(key, list)).status, 204);
   }
+  const list = await rest(SECRET, "GET", "/rest/v1/offices?select=id,code");
+  for (const office of list.body) offices[office.code] = office.id;
+  // The two managers work in the first office; the administrator, the workshops and the installers in none
+  const place = async (key, office) => {
+    const res = await rpc(users.admin.token, "set_staff_office", {
+      p_sales_id: users[key].salesId,
+      p_office_id: office,
+    });
+    assert.equal(res.status, 204, JSON.stringify(res.body));
+  };
+  for (const key of ["m1", "m2"]) await place(key, offices.brend);
+  // The second office has a manager and an office head; one installer works for every office
+  for (const key of ["mixm", "mixhead", "inst"]) await ensureUser(key, false);
+  await place("mixm", offices.mix);
+  await place("mixhead", offices.mix);
+  assert.equal((await setRoles("mixm", ["manager"])).status, 204);
+  assert.equal((await setRoles("mixhead", ["office_head"])).status, 204);
+  assert.equal((await setRoles("inst", ["installer"])).status, 204);
 };
 
 // An unassigned deal, created by the sales head without taking it
@@ -136,6 +156,7 @@ export const newQueueDeal = async (name, extra = {}) => {
     p_name: name,
     p_new_contact: { first_name: name, phone: "+7 900 000-00-00" },
     p_assign_to_me: false,
+    p_office_id: offices.brend,
     ...extra,
   });
   assert.equal(res.status, 200, JSON.stringify(res.body));

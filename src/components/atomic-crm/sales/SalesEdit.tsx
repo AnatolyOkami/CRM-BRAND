@@ -18,9 +18,13 @@ import type { CrmDataProvider } from "../providers/types";
 import type { Sale, SalesFormData, StaffRole, StaffRoleRecord } from "../types";
 import { getSalesErrorNotification } from "./salesErrorNotification";
 import { SalesInputs } from "./SalesInputs";
+import { StaffOfficeInput } from "./StaffOfficeInput";
 import { StaffRolesInput } from "./StaffRolesInput";
 
-type SalesEditFormData = SalesFormData & { roles?: StaffRole[] };
+type SalesEditFormData = SalesFormData & {
+  roles?: StaffRole[];
+  office_id?: number | null;
+};
 
 function EditToolbar() {
   return (
@@ -41,7 +45,7 @@ export function SalesEdit() {
 
   const { mutate } = useMutation({
     mutationKey: ["signup"],
-    mutationFn: async ({ roles, ...data }: SalesEditFormData) => {
+    mutationFn: async ({ roles, office_id, ...data }: SalesEditFormData) => {
       if (!record) {
         throw new Error(
           translate("resources.sales.edit.record_not_found", {
@@ -50,6 +54,10 @@ export function SalesEdit() {
         );
       }
       const updated = await dataProvider.salesUpdate(record.id, data);
+      // The office goes first: the administrator flag of the roles depends on it
+      if (office_id !== undefined && office_id !== (record.office_id ?? null)) {
+        await dataProvider.setStaffOffice(record.id, office_id);
+      }
       if (roles) {
         await dataProvider.setStaffRoles(record.id, roles);
       }
@@ -106,6 +114,7 @@ export function SalesEdit() {
           >
             <SaleEditTitle />
             <SalesInputs />
+            <StaffOfficeInput />
             <StaffRolesInput />
           </SimpleForm>
         </CardContent>

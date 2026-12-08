@@ -19,6 +19,9 @@ const getBaseAuthProvider = () =>
         avatar: sale.avatar?.src,
         roles: sale.roles as WorkingRole[],
         administrator: sale.administrator as boolean,
+        officeId: (sale.office_id ?? null) as number | null,
+        officeCode: (sale.office?.code ?? null) as string | null,
+        officeName: (sale.office?.name ?? null) as string | null,
       };
     },
   });
@@ -59,8 +62,8 @@ const getSale = async () => {
   const cachedValue = storage?.getItem(CURRENT_SALE_CACHE_KEY);
   if (cachedValue != null) {
     const cachedSale = JSON.parse(cachedValue);
-    // A sale cached before the working roles existed is refreshed
-    if (cachedSale.roles !== undefined) {
+    // A sale cached before the working roles or the offices existed is refreshed
+    if (cachedSale.roles !== undefined && cachedSale.office !== undefined) {
       return cachedSale;
     }
   }
@@ -75,7 +78,9 @@ const getSale = async () => {
 
   const { data: dataSale, error: errorSale } = await getSupabaseClient()
     .from("sales")
-    .select("id, first_name, last_name, avatar, administrator")
+    .select(
+      "id, first_name, last_name, avatar, administrator, office_id, office:offices(code, name)",
+    )
     .match({ user_id: dataSession?.session?.user.id })
     .single();
 
@@ -91,6 +96,8 @@ const getSale = async () => {
     .eq("sales_id", dataSale.id);
   const sale = {
     ...dataSale,
+    // null when the person works for every office, so that the cached sale is never refreshed again and again
+    office: dataSale.office ?? null,
     roles: (dataRoles ?? []).map((row: { role: string }) => row.role),
   };
 

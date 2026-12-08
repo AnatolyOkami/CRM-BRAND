@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 
 import {
+  offices,
   PUB,
   RUN,
   SECRET,
@@ -26,6 +27,7 @@ const createPartner = async (name, extra = {}) => {
     p_name: `${name} ${RUN}`,
     p_kind: "partner",
     p_source: "partner",
+    p_office_id: offices.brend,
     ...extra,
   });
   assert.equal(res.status, 200, JSON.stringify(res.body));
