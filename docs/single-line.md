@@ -133,3 +133,22 @@
   mark of the deal is separate). A manager adds a task from the "Tasks" screen (choosing the client) or from the card of
   the deal ("Задачи по сделке"; the client is the contact of the deal).
 - Migration: `20261207090000_install_done_notice_and_call_task.sql`.
+
+## Round "B": first production rollout (Brend Media)
+
+- **Branding**: the logo (light and dark variants, drawn from the company wordmark as vector paths) and the name
+  "Бренд-медиа CRM" in `defaultConfiguration.ts`, `index.html` and `public/manifest.json`. The side menu and the
+  sign-in page show the logo alone, since it carries the name. The favicon and the app icons are unchanged; to
+  replace the logo with the original artwork, overwrite the two files in `src/components/atomic-crm/root/logos/`.
+  A browser that once saved branding in Settings keeps it (`CRM.app.configuration` in local storage).
+- **Contractor form** (Avito and any other partner): the public form `/lead/<code>` asks for name, phone number
+  and a comment only. Create the partner in "Источники и партнёры" with the source "Авито" and send them the link.
+  A submission creates a deal in "Новая" with that source.
+- **New lead alert** (`leads/NewLeadAlert.tsx`, `leads/newLead.ts`, `leads/newLeadSound.ts`): every sales screen
+  checks for the newest unassigned lead every 15 seconds. A newer one refreshes the board and plays one short
+  sound; the first answer after sign-in is silent, so opening the app never rings for old leads. Browsers allow
+  sound only after the first click or key press on the page. Unassigned leads in "Новая" pulse slowly (the
+  `lead-pulse` class; a still ring when the system asks for reduced motion) until a manager takes them.
+- **Accounts**: `sudo deploy/add-staff.sh` creates one real account per run (role from a menu, name, e-mail,
+  password typed on the server). Roles can be combined or changed later in "Команда". Switch the test accounts
+  off with `sudo deploy/create-test-users.sh --disable` before the first real work.

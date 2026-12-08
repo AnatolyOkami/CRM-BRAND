@@ -244,3 +244,27 @@ body {
     overscroll-behavior-y: none;
   }
 }
+
+/* A new request nobody has taken yet: a slow, soft glow so that it is noticed without being tiring */
+@keyframes lead-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(59 130 246 / 0);
+    background-color: var(--card);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(59 130 246 / 0.35);
+    background-color: color-mix(in oklab, var(--card), rgb(59 130 246) 12%);
+  }
+}
+
+.lead-pulse {
+  animation: lead-pulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lead-pulse {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.35);
+  }
+}

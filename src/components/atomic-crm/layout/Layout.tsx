@@ -9,6 +9,7 @@ import { useConfigurationLoader } from "../root/useConfigurationLoader";
 import { useLocation } from "react-router";
 
 import Header from "./Header";
+import { NewLeadAlert } from "../leads/NewLeadAlert";
 import { NotificationDock } from "../notifications/NotificationDock";
 import { SideMenu } from "./SideMenu";
 
@@ -41,6 +42,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
       </div>
       <Notification />
       <NotificationDock />
+      <NewLeadAlert />
     </DataImportProvider>
   );
 };

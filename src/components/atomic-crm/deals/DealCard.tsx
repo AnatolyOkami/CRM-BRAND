@@ -27,6 +27,7 @@ import {
 import { CompanyAvatar } from "../companies/CompanyAvatar";
 import { formatCompanyDateTime, useCompanyTimeZone } from "../misc/companyTime";
 import { getDateFnsLocale } from "../misc/RelativeDate";
+import { isNewLead } from "../leads/newLead";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { useGetSalesName } from "../sales/useGetSalesName";
 import { useLeadSources } from "../leads/useLeadSources";
@@ -170,7 +171,9 @@ export const DealCardContent = ({
             snapshot?.isDragging
               ? "opacity-90 transform rotate-1 shadow-lg"
               : "shadow-sm hover:shadow-md"
-          } ${reply.kind === "overdue" ? "border-destructive/60" : ""}`}
+          } ${reply.kind === "overdue" ? "border-destructive/60" : ""} ${
+            isNewLead(deal) ? "lead-pulse" : ""
+          }`}
         >
           <CardContent className="flex flex-col gap-1.5 px-3">
             <div className="flex items-start gap-2">

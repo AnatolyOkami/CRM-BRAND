@@ -101,9 +101,17 @@ export const SideMenu = () => {
         to="/"
         className="flex items-center gap-2 px-4 py-4 text-secondary-foreground no-underline"
       >
-        <img className="[.light_&]:hidden h-6" src={darkModeLogo} alt={title} />
-        <img className="[.dark_&]:hidden h-6" src={lightModeLogo} alt={title} />
-        <span className="text-base font-semibold leading-tight">{title}</span>
+        {/* The logo carries the company name, so there is no separate title text */}
+        <img
+          className="[.light_&]:hidden h-auto w-full"
+          src={darkModeLogo}
+          alt={title}
+        />
+        <img
+          className="[.dark_&]:hidden h-auto w-full"
+          src={lightModeLogo}
+          alt={title}
+        />
       </Link>
       <nav className="flex flex-col gap-1 px-2 pb-4">
         {!showSales && showDesign && (
