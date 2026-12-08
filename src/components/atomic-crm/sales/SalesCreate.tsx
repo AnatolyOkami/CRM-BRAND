@@ -3,6 +3,7 @@ import {
   CanAccess,
   Navigate,
   useDataProvider,
+  useGetIdentity,
   useNotify,
   useRedirect,
   useTranslate,
@@ -12,20 +13,36 @@ import { SimpleForm } from "@/components/admin/simple-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import type { CrmDataProvider } from "../providers/types";
-import type { SalesFormData } from "../types";
+import type { SalesFormData, StaffRole } from "../types";
 import { getSalesErrorNotification } from "./salesErrorNotification";
 import { SalesInputs } from "./SalesInputs";
+import { StaffOfficeInput } from "./StaffOfficeInput";
+import { StaffRolesInput } from "./StaffRolesInput";
+
+type SalesCreateFormData = SalesFormData & {
+  roles?: StaffRole[];
+  office_id?: number | null;
+};
 
 export function SalesCreate() {
   const dataProvider = useDataProvider<CrmDataProvider>();
   const notify = useNotify();
   const translate = useTranslate();
   const redirect = useRedirect();
+  const { identity } = useGetIdentity();
 
   const { mutate } = useMutation({
     mutationKey: ["signup"],
-    mutationFn: async (data: SalesFormData) => {
-      return dataProvider.salesCreate(data);
+    mutationFn: async ({ roles, office_id, ...data }: SalesCreateFormData) => {
+      const sale = await dataProvider.salesCreate(data);
+      // The head of an office adds people to their own office, the server puts them there
+      if (identity?.administrator && office_id != null) {
+        await dataProvider.setStaffOffice(sale.id, office_id);
+      }
+      if (roles && roles.length > 0) {
+        await dataProvider.setStaffRoles(sale.id, roles);
+      }
+      return sale;
     },
     onSuccess: () => {
       notify("resources.sales.create.success", {
@@ -46,7 +63,7 @@ export function SalesCreate() {
       notify(message, { type: "error", messageArgs: args });
     },
   });
-  const onSubmit: SubmitHandler<SalesFormData> = async (data) => {
+  const onSubmit: SubmitHandler<SalesCreateFormData> = async (data) => {
     mutate(data);
   };
 
@@ -68,6 +85,8 @@ export function SalesCreate() {
           <CardContent>
             <SimpleForm onSubmit={onSubmit as SubmitHandler<any>}>
               <SalesInputs />
+              {identity?.administrator && <StaffOfficeInput />}
+              <StaffRolesInput />
             </SimpleForm>
           </CardContent>
         </Card>

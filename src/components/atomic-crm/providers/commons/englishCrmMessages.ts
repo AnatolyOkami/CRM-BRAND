@@ -1194,6 +1194,9 @@ export const englishCrmMessages = {
       request_format: "Request format",
       request_hint:
         "A repeated submission with the same submission_id creates one request. The signature covers the whole body.",
+      hook_title: "Link for Tilda and WordPress",
+      hook_hint:
+        "Paste this link into the webhook of the form (Tilda: Site settings, Forms, Webhook; WordPress: Elementor Forms webhook or a form plugin that posts the fields). The fields Name, Phone, Email and Comment are picked up by themselves, the other fields go into the description. The link holds the secret: never publish it on a page of the site.",
       close: "Close",
     },
     manual_deal: {

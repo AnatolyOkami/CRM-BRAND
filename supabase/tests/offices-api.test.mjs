@@ -277,3 +277,61 @@ describe("offices", () => {
     assert.equal(res.status, 403);
   });
 });
+
+describe("the head of an office manages the people of that office", () => {
+  const setRoles = (actor, target, roles) =>
+    rpc(users[actor].token, "set_staff_roles", {
+      p_sales_id: users[target].salesId,
+      p_roles: roles,
+    });
+
+  it("lets the head of an office give the roles of the office to a person of that office", async () => {
+    const res = await setRoles("mixhead", "mixm", ["manager", "designer"]);
+    assert.equal(res.status, 204, JSON.stringify(res.body));
+    const back = await setRoles("mixhead", "mixm", ["manager"]);
+    assert.equal(back.status, 204, JSON.stringify(back.body));
+  });
+
+  it("refuses the head of an office the people of another office and their own roles", async () => {
+    assert.equal((await setRoles("mixhead", "m1", ["manager"])).status, 403);
+    assert.equal(
+      (await setRoles("mixhead", "mixhead", ["manager"])).status,
+      403,
+    );
+  });
+
+  it("refuses the head of an office the roles that belong to the company", async () => {
+    for (const role of ["owner", "shop_signs", "installer"]) {
+      const res = await setRoles("mixhead", "mixm", [role]);
+      assert.equal(res.status, 403, role);
+    }
+  });
+
+  it("does not give the administrator flag to the head of an office", async () => {
+    const res = await rest(
+      users.mixhead.token,
+      "GET",
+      `/rest/v1/sales?id=eq.${users.mixhead.salesId}&select=administrator`,
+    );
+    assert.equal(res.body[0].administrator, false);
+  });
+
+  it("keeps the managers from handing out roles", async () => {
+    assert.equal((await setRoles("mixm", "mixm", ["office_head"])).status, 403);
+  });
+
+  it("shows the head of an office only the people of the own office and the shared staff", async () => {
+    const res = await rest(
+      users.mixhead.token,
+      "GET",
+      "/rest/v1/sales?select=id,office_id&limit=200",
+    );
+    assert.equal(res.status, 200);
+    assert.ok(res.body.some((p) => p.id === users.mixm.salesId));
+    assert.ok(
+      res.body.every(
+        (p) => p.office_id === null || p.office_id === offices.mix,
+      ),
+    );
+  });
+});

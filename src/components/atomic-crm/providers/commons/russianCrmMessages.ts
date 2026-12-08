@@ -1194,6 +1194,9 @@ export const russianCrmMessages = {
       request_format: "Формат запроса",
       request_hint:
         "Повторная отправка с тем же submission_id создаёт одну заявку. Подпись считается от тела запроса целиком.",
+      hook_title: "Ссылка для Тильды и WordPress",
+      hook_hint:
+        "Вставьте эту ссылку в «Вебхук» формы (Тильда: Настройки сайта → Формы → Webhook; WordPress: Elementor Forms → Webhook или плагин отправки форм). Поля Name, Phone, Email и Comment подхватываются сами, остальные поля формы попадут в описание заявки. Ссылка содержит секрет: не публикуйте её на странице сайта.",
       close: "Закрыть",
     },
     manual_deal: {

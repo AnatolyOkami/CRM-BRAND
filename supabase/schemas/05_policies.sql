@@ -237,3 +237,7 @@ create policy "Office scope" on public.production_order_notes as restrictive for
     using ((select private.office_scope()) = 0 or exists (select 1 from public.production_orders o where o.id = production_order_notes.order_id));
 create policy "Office scope" on public.install_departures as restrictive for select to authenticated
     using ((select private.office_scope()) = 0 or exists (select 1 from public.deals d where d.id = install_departures.deal_id));
+
+-- A person with an office sees the people of that office and the people who work for every office
+create policy "Office scope" on public.sales as restrictive for select to authenticated
+    using ((select private.office_scope()) = 0 or office_id is null or office_id = (select private.office_scope()) or user_id = (select auth.uid()));

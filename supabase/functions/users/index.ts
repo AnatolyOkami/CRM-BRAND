@@ -5,10 +5,48 @@ import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
 import {
+  canInvite,
+  canManageTarget,
+  managesCompany,
+  type StaffActor,
+} from "./staffAccess.ts";
+import {
   findInvalidEmail,
   MAX_SECONDARY_EMAILS,
   normalizeSecondaryEmails,
 } from "./secondaryEmails.ts";
+
+async function updateSaleOffice(user_id: string, office_id: number) {
+  const { error } = await supabaseAdmin
+    .from("sales")
+    .update({ office_id })
+    .eq("user_id", user_id);
+  if (error) {
+    console.error("Error updating the office of a user:", error);
+    throw error;
+  }
+}
+
+async function hasRole(salesId: number, role: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("staff_roles")
+    .select("role")
+    .eq("sales_id", salesId)
+    .eq("role", role)
+    .limit(1);
+  return Boolean(data?.length);
+}
+
+async function toActor(sale: any): Promise<StaffActor> {
+  return {
+    id: sale.id,
+    administrator: Boolean(sale.administrator),
+    officeId: sale.office_id ?? null,
+    isOfficeHead:
+      (await hasRole(sale.id, "office_head")) ||
+      (await hasRole(sale.id, "owner")),
+  };
+}
 
 async function updateSaleDisabled(user_id: string, disabled: boolean) {
   return await supabaseAdmin
@@ -127,12 +165,16 @@ async function updateSaleAvatar(user_id: string, avatar: string) {
 }
 
 async function inviteUser(req: Request, currentUserSale: any) {
-  const { email, password, first_name, last_name, disabled, administrator } =
-    await req.json();
+  const body = await req.json();
+  const { email, password, first_name, last_name, disabled } = body;
+  const actor = await toActor(currentUserSale);
 
-  if (!currentUserSale.administrator) {
+  if (!canInvite(actor)) {
     return createErrorResponse(401, "Not Authorized");
   }
+  // The head of an office adds people to their own office, never to the administrators
+  const officeOfNewUser = managesCompany(actor) ? null : actor.officeId;
+  const administrator = managesCompany(actor) ? body.administrator : false;
 
   const takenEmail = await findEmailUsedByAnotherSale(
     email ? [email.trim().toLowerCase()] : [],
@@ -204,6 +246,9 @@ async function inviteUser(req: Request, currentUserSale: any) {
         disabled,
         administrator,
       });
+      if (officeOfNewUser !== null) {
+        await updateSaleOffice(user.id, officeOfNewUser);
+      }
 
       return new Response(
         JSON.stringify({
@@ -244,6 +289,9 @@ async function inviteUser(req: Request, currentUserSale: any) {
 
   try {
     await updateSaleDisabled(user.id, disabled);
+    if (officeOfNewUser !== null) {
+      await updateSaleOffice(user.id, officeOfNewUser);
+    }
     const sale = await updateSaleAdministrator(user.id, administrator);
 
     return new Response(
@@ -281,8 +329,15 @@ async function patchUser(req: Request, currentUserSale: any) {
     return createErrorResponse(404, "Not Found");
   }
 
-  // Users can only update their own profile unless they are an administrator
-  if (!currentUserSale.administrator && currentUserSale.id !== sale.id) {
+  // Users can only update their own profile, unless they manage the person: the administrator manages
+  // everybody, the head of an office the people of that office
+  const actor = await toActor(currentUserSale);
+  const manages = canManageTarget(actor, {
+    id: sale.id,
+    office_id: sale.office_id ?? null,
+    isOwner: await hasRole(sale.id, "owner"),
+  });
+  if (!manages && currentUserSale.id !== sale.id) {
     return createErrorResponse(401, "Not Authorized");
   }
 
@@ -355,7 +410,7 @@ async function patchUser(req: Request, currentUserSale: any) {
   const { data, error: userError } =
     await supabaseAdmin.auth.admin.updateUserById(sale.user_id, {
       email,
-      ...(currentUserSale.administrator && {
+      ...(manages && {
         ban_duration: disabled ? "87600h" : "none",
       }),
       user_metadata: { first_name, last_name },
@@ -379,8 +434,8 @@ async function patchUser(req: Request, currentUserSale: any) {
     return createErrorResponse(500, "Internal Server Error");
   }
 
-  // Only administrators can update the administrator and disabled status
-  if (!currentUserSale.administrator) {
+  // Only people who manage the account can update the disabled status, and only administrators the administrator flag
+  if (!manages) {
     const { data: new_sale } = await supabaseAdmin
       .from("sales")
       .select("*")
@@ -401,7 +456,15 @@ async function patchUser(req: Request, currentUserSale: any) {
 
   try {
     await updateSaleDisabled(data.user.id, disabled);
-    const sale = await updateSaleAdministrator(data.user.id, administrator);
+    const sale = managesCompany(actor)
+      ? await updateSaleAdministrator(data.user.id, administrator)
+      : (
+          await supabaseAdmin
+            .from("sales")
+            .select("*")
+            .eq("id", sales_id)
+            .single()
+        ).data;
     return new Response(
       JSON.stringify({
         data: sale,

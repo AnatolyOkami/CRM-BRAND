@@ -8,6 +8,8 @@ services:
     environment:
       WEB_DOMAIN: ${WEB_DOMAIN}
       API_DOMAIN: ${API_DOMAIN}
+      # The public key of the project (the same as in the browser), added by the hook for the site forms
+      PUBLIC_API_KEY: ${VITE_SB_PUBLISHABLE_KEY}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../dist:/srv/crm:ro

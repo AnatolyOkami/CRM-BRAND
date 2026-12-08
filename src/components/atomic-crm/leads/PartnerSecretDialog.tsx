@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 
 import { config } from "../root/config";
-import { intakeEndpointUrl } from "./partnerLinks";
+import { intakeEndpointUrl, siteHookUrl } from "./partnerLinks";
 
 export interface PartnerSecretInfo {
   name: string;
@@ -54,6 +54,17 @@ export const PartnerSecretDialog = ({
                 <code className="break-all rounded bg-muted px-2 py-1">
                   {info.secret}
                 </code>
+              </dd>
+              <dt className="font-medium">
+                {translate("crm.lead_settings.hook_title")}
+              </dt>
+              <dd>
+                <code className="break-all rounded bg-muted px-2 py-1">
+                  {siteHookUrl(config.supabaseUrl, info.code, info.secret)}
+                </code>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {translate("crm.lead_settings.hook_hint")}
+                </p>
               </dd>
               <dt className="font-medium">
                 {translate("crm.lead_settings.endpoint")}

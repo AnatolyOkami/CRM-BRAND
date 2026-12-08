@@ -202,6 +202,8 @@ revoke all on function public.claim_deal(bigint, integer, text) from public, ano
 revoke all on function public.transition_deal(bigint, integer, text, bigint, text, text) from public, anon;
 revoke all on function public.assign_deal(bigint, integer, bigint, text, text) from public, anon;
 revoke all on function public.create_manual_deal(text, bigint, jsonb, bigint, text, text, timestamp with time zone, text[], bigint, boolean, text, bigint) from public, anon;
+revoke all on function private.can_manage_staff(bigint) from public, anon;
+grant execute on function private.can_manage_staff(bigint) to authenticated, service_role;
 revoke all on function public.set_staff_roles(bigint, text[]) from public, anon;
 grant execute on function public.claim_deal(bigint, integer, text) to authenticated, service_role;
 grant execute on function public.transition_deal(bigint, integer, text, bigint, text, text) to authenticated, service_role;

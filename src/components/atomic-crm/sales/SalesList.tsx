@@ -1,4 +1,4 @@
-import { useRecordContext, useTranslate } from "ra-core";
+import { useGetIdentity, useRecordContext, useTranslate } from "ra-core";
 import { CreateButton } from "@/components/admin/create-button";
 import { DataTable } from "@/components/admin/data-table";
 import { ExportButton } from "@/components/admin/export-button";
@@ -44,9 +44,16 @@ const OptionsField = (_props: { label?: string | boolean }) => {
 };
 
 export function SalesList() {
+  const { identity } = useGetIdentity();
+  // The head of an office manages the people of that office only; the administrator sees everybody
+  const officeFilter =
+    identity && !identity.administrator && identity.officeId != null
+      ? { office_id: identity.officeId }
+      : undefined;
   return (
     <List
       filters={filters}
+      filter={officeFilter}
       actions={<SalesListActions />}
       sort={{ field: "first_name", order: "ASC" }}
     >

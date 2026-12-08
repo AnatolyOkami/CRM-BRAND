@@ -178,3 +178,18 @@ workshops and the installer are shared.
   account, no header: `role,office,first name,last name,e-mail,password`, where the office is `brend`, `mix`,
   `project` or `-`. An "office_head" with office `-` becomes the global administrator. Delete the CSV after use.
   Tests: `supabase/tests/offices-api.test.mjs`.
+
+## Round "G": office heads manage people, site forms, partner links
+
+- **People of an office**: the head of an office (role `office_head` with an office) opens "Пользователи", sees only the
+  people of their office and may add a person (placed in the office by the server), rename them, switch them off and
+  give them the roles `office_head`, `manager`, `designer`. The workshops, the installers, the owner and other offices
+  stay with the administrator and the owner. The rules live in `private.can_manage_staff()` (roles, RLS "Office scope"
+  on `sales`) and `supabase/functions/users/staffAccess.ts` (create, edit, disable).
+- **Site forms**: `lead_intake` also takes a form post (Tilda, WordPress) on `?code=<partner>&key=<secret>`. The field
+  names are mapped in `leadFromSiteForm` (`intake.ts`); Tilda's `test=test` check is answered, a retry is one deal.
+  Caddy exposes `https://<API_DOMAIN>/hook/lead`, which adds the project key (`PUBLIC_API_KEY`) and forwards to the
+  function. See `docs/lead-intake.md`.
+- **Partner links**: `sudo deploy/seed-partners.sh` creates "Авито — подрядчик (<office>)" and "Сайт (<office>)" for each
+  office and prints the form links and the hook links.
+
