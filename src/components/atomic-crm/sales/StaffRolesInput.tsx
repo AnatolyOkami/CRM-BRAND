@@ -1,14 +1,17 @@
-import { useTranslate } from "ra-core";
+import { useGetIdentity, useTranslate } from "ra-core";
 import { useController } from "react-hook-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
 import type { StaffRole } from "../types";
-import { STAFF_ROLES } from "./staffRoles";
+import { OFFICE_STAFF_ROLES, STAFF_ROLES } from "./staffRoles";
 
 /** Working roles of a person: an administrator ticks them, the database enforces them. */
 export const StaffRolesInput = ({ source = "roles" }: { source?: string }) => {
   const translate = useTranslate();
+  const { identity } = useGetIdentity();
+  // The administrator hands out every role; the head of an office the roles of the office
+  const roles = identity?.administrator ? STAFF_ROLES : OFFICE_STAFF_ROLES;
   const { field } = useController({ name: source, defaultValue: [] });
   const value: StaffRole[] = Array.isArray(field.value) ? field.value : [];
 
@@ -25,7 +28,7 @@ export const StaffRolesInput = ({ source = "roles" }: { source?: string }) => {
       <legend className="px-1 text-sm font-medium">
         {translate("crm.roles.title")}
       </legend>
-      {STAFF_ROLES.map((role) => (
+      {roles.map((role) => (
         <div key={role} className="flex items-center gap-2">
           <Checkbox
             id={`role-${role}`}

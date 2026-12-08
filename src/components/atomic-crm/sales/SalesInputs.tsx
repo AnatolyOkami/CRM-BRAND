@@ -16,11 +16,13 @@ export function SalesInputs() {
         validate={[required(), email()]}
         helperText={false}
       />
-      <BooleanInput
-        source="administrator"
-        readOnly={record?.id === identity?.id}
-        helperText={false}
-      />
+      {identity?.administrator && (
+        <BooleanInput
+          source="administrator"
+          readOnly={record?.id === identity?.id}
+          helperText={false}
+        />
+      )}
       <BooleanInput
         source="disabled"
         readOnly={record?.id === identity?.id}

@@ -21,5 +21,15 @@
 
 {$API_DOMAIN} {
 	import security_headers
-	reverse_proxy 127.0.0.1:8000
+	# The public hook for the site forms of the offices (Tilda, WordPress): a form builder cannot send the project
+	# key as a header, so the hook adds it. The partner code and its secret travel in the link, the function checks them.
+	handle /hook/lead {
+		rewrite * /functions/v1/lead_intake
+		reverse_proxy 127.0.0.1:8000 {
+			header_up apikey {$PUBLIC_API_KEY}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8000
+	}
 }
