@@ -7,6 +7,7 @@ import { ScrollRestoration } from "react-router";
 
 import { DataImportProvider } from "../dataImport/DataImportProvider";
 import { useConfigurationLoader } from "../root/useConfigurationLoader";
+import { NewLeadAlert } from "../leads/NewLeadAlert";
 import { MobileNavigation } from "./MobileNavigation";
 import { PullToRefresh } from "./PullToRefresh";
 
@@ -22,6 +23,7 @@ export const MobileLayout = ({ children }: { children: ReactNode }) => {
         </Suspense>
       </ErrorBoundary>
       <MobileNavigation />
+      <NewLeadAlert />
       <Notification mobileOffset={{ bottom: "72px" }} />
     </DataImportProvider>
   );

@@ -99,6 +99,8 @@ export const PartnerLeadForm = () => {
                 <Input
                   id="lead-contact"
                   value={values.contact}
+                  type="tel"
+                  inputMode="tel"
                   autoComplete="tel"
                   maxLength={200}
                   placeholder={translate("crm.lead_form.contact_placeholder")}
