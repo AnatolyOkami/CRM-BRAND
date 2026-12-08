@@ -88,3 +88,16 @@ create or replace trigger on_auth_user_updated
 create or replace trigger "00_deals_guard"
     before insert or update on public.deals
     for each row execute function public.deals_guard();
+
+-- A person of one office creates data for that office only
+create or replace trigger set_company_office_trigger
+    before insert on public.companies
+    for each row execute function public.set_office_default();
+
+create or replace trigger set_contact_office_trigger
+    before insert on public.contacts
+    for each row execute function public.set_office_default();
+
+create or replace trigger set_deal_office_trigger
+    before insert on public.deals
+    for each row execute function public.set_office_default();

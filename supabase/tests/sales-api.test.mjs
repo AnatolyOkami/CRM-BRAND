@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 
 import {
+  offices,
   RUN,
   SECRET,
   firstContactTasks,
@@ -102,6 +103,7 @@ describe("direct Data API access", () => {
       name: "old won deal",
       stage: "won",
       amount: 1000,
+      office_id: offices.brend,
       is_historical: true,
     });
     assert.equal(head.status, 201, JSON.stringify(head.body));
@@ -249,6 +251,7 @@ describe("create_manual_deal", () => {
     const first = await newQueueDeal("shared contact");
     const res = await rpc(users.admin.token, "create_manual_deal", {
       p_name: "Вторая сделка",
+      p_office_id: offices.brend,
       p_contact_id: first.contact_id,
       p_assign_to_me: false,
     });

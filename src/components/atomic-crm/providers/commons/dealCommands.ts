@@ -68,6 +68,8 @@ export type SaveLeadPartnerParams = {
   kind: "partner" | "website";
   source: string;
   isActive: boolean;
+  /** The office of a new partner; needed from somebody who works for every office */
+  officeId?: Identifier | null;
 };
 
 /** The signing secret is present only when a website connection has just been created. */
@@ -149,6 +151,8 @@ export type FinanceSummaryArgs = {
   salesId: Identifier | null;
   closingFrom: string | null;
   closingTo: string | null;
+  /** null adds up every office the caller may see */
+  officeId: Identifier | null;
 };
 
 export type SaveDealPartParams = {

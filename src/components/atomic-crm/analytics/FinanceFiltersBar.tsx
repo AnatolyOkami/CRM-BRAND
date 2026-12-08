@@ -111,7 +111,9 @@ export const FinanceFiltersBar = ({
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => onChange(emptyFinanceFilters)}
+        onClick={() =>
+          onChange({ ...emptyFinanceFilters, officeId: filters.officeId })
+        }
       >
         {translate("crm.analytics.filters.reset")}
       </Button>

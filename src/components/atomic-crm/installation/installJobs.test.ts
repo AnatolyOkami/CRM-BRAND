@@ -21,6 +21,7 @@ const job = (
   stages: ("in-progress" | "ready")[],
 ): InstallJob => ({
   deal_id: 1,
+  office_id: 1,
   name: "Баннер",
   install_status: status,
   install_address: null,

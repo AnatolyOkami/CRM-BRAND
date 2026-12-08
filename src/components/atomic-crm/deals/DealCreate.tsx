@@ -1,4 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useNeedsOffice } from "../offices/useNeedsOffice";
+import { useOffices } from "../offices/useOffices";
 import {
   Form,
   required,
@@ -73,6 +75,8 @@ const ManualDealForm = ({ onDone }: { onDone: () => void }) => {
   const queryClient = useQueryClient();
   const { dealCategories } = useConfigurationContext();
   const { selectableFor } = useLeadSources();
+  const needsOffice = useNeedsOffice();
+  const { offices } = useOffices();
   const getContactName = useGetRecordRepresentation("contacts");
   const [mode, setMode] = useState<ContactMode>("existing");
   const [submitting, setSubmitting] = useState(false);
@@ -119,6 +123,16 @@ const ManualDealForm = ({ onDone }: { onDone: () => void }) => {
       }
       onSubmit={onSubmit}
     >
+      {needsOffice && (
+        <SelectInput
+          source="office_id"
+          label="crm.offices.label"
+          choices={offices.filter((office) => office.is_active)}
+          optionText="name"
+          validate={required()}
+          helperText={false}
+        />
+      )}
       <TextInput
         source="name"
         label="crm.manual_deal.name"

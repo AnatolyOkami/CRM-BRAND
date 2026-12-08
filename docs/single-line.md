@@ -152,3 +152,29 @@
 - **Accounts**: `sudo deploy/add-staff.sh` creates one real account per run (role from a menu, name, e-mail,
   password typed on the server). Roles can be combined or changed later in "Команда". Switch the test accounts
   off with `sudo deploy/create-test-users.sh --disable` before the first real work.
+
+## Round "V": three offices on one system
+
+Brend Media, Mix Media and Project Media run the same funnel, each in its own personal cabinet. The three
+workshops and the installer are shared.
+
+- **Model**: table `offices` (codes `brend`, `mix`, `project`). `sales.office_id` puts a person into an office;
+  no office means "works for every office" (owner, administrator, workshops, installer). `deals`,
+  `lead_partners`, `production_orders`, `contacts` and `companies` carry `office_id`.
+- **Isolation**: `private.office_scope()` returns the office of the signed-in person (0 for none). A restrictive
+  RLS policy "Office scope" is ANDed with the existing policies on every office table, child tables inherit it
+  through their deal, and `private.can_access_office()` guards the security-definer commands. A person with an
+  office has `office_id` forced on insert and cannot move a deal to another office. A lead from a partner lands
+  in that partner's office. A production order copies the office of its deal when it is sent to a workshop.
+- **Shared roles**: workshops and the installer see every office, and each card carries an office badge
+  (`offices/OfficeBadge.tsx`). People with an office never see the badge (it would be the same everywhere).
+- **Branding**: a person with an office sees that office's logo in the side menu and on the mobile home
+  (`offices/officeLogos.ts`, `root/logos/offices/`); everybody else sees the neutral "CRM. Наружная реклама".
+- **Owner and administrator**: the board gets an office filter and the manual deal form an office field. The
+  analytics page has the tab "Общая" (all offices plus a per-office comparison table) and one tab per office;
+  the summary and the list use the same `office_id` filter. "Команда" has an office field for every person
+  (only an administrator or the owner can change it). An office head sees and manages only their own office.
+- **Accounts**: `sudo deploy/seed-staff.sh <file.csv>` creates or updates many accounts at once. One line per
+  account, no header: `role,office,first name,last name,e-mail,password`, where the office is `brend`, `mix`,
+  `project` or `-`. An "office_head" with office `-` becomes the global administrator. Delete the CSV after use.
+  Tests: `supabase/tests/offices-api.test.mjs`.

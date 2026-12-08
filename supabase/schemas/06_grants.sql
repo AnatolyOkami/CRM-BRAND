@@ -201,12 +201,12 @@ revoke all on function public.deals_guard() from public, anon, authenticated;
 revoke all on function public.claim_deal(bigint, integer, text) from public, anon;
 revoke all on function public.transition_deal(bigint, integer, text, bigint, text, text) from public, anon;
 revoke all on function public.assign_deal(bigint, integer, bigint, text, text) from public, anon;
-revoke all on function public.create_manual_deal(text, bigint, jsonb, bigint, text, text, timestamp with time zone, text[], bigint, boolean, text) from public, anon;
+revoke all on function public.create_manual_deal(text, bigint, jsonb, bigint, text, text, timestamp with time zone, text[], bigint, boolean, text, bigint) from public, anon;
 revoke all on function public.set_staff_roles(bigint, text[]) from public, anon;
 grant execute on function public.claim_deal(bigint, integer, text) to authenticated, service_role;
 grant execute on function public.transition_deal(bigint, integer, text, bigint, text, text) to authenticated, service_role;
 grant execute on function public.assign_deal(bigint, integer, bigint, text, text) to authenticated, service_role;
-grant execute on function public.create_manual_deal(text, bigint, jsonb, bigint, text, text, timestamp with time zone, text[], bigint, boolean, text) to authenticated, service_role;
+grant execute on function public.create_manual_deal(text, bigint, jsonb, bigint, text, text, timestamp with time zone, text[], bigint, boolean, text, bigint) to authenticated, service_role;
 grant execute on function public.set_staff_roles(bigint, text[]) to authenticated, service_role;
 
 -- Tables
@@ -266,8 +266,8 @@ grant all on sequence public.notification_events_id_seq to service_role;
 
 revoke all on function public.register_payment(bigint, text, bigint, date, text, text) from public, anon;
 grant execute on function public.register_payment(bigint, text, bigint, date, text, text) to authenticated, service_role;
-revoke all on function public.deals_finance_summary(text[], bigint, date, date) from public, anon;
-grant execute on function public.deals_finance_summary(text[], bigint, date, date) to authenticated, service_role;
+revoke all on function public.deals_finance_summary(text[], bigint, date, date, bigint) from public, anon;
+grant execute on function public.deals_finance_summary(text[], bigint, date, date, bigint) to authenticated, service_role;
 
 revoke all on table public.deal_payments from anon, authenticated;
 grant select on table public.deal_payments to authenticated;
@@ -287,12 +287,12 @@ grant execute on function private.can_manage_intake() to authenticated, service_
 
 revoke all on function public.set_deal_source(bigint, integer, text, text) from public, anon;
 revoke all on function public.log_call_result(bigint, text, text, timestamp with time zone, text) from public, anon;
-revoke all on function public.save_lead_partner(bigint, text, text, text, boolean) from public, anon;
+revoke all on function public.save_lead_partner(bigint, text, text, text, boolean, bigint) from public, anon;
 revoke all on function public.rotate_lead_partner_secret(bigint) from public, anon;
 revoke all on function public.save_lead_source(text, text, boolean, integer) from public, anon;
 grant execute on function public.set_deal_source(bigint, integer, text, text) to authenticated, service_role;
 grant execute on function public.log_call_result(bigint, text, text, timestamp with time zone, text) to authenticated, service_role;
-grant execute on function public.save_lead_partner(bigint, text, text, text, boolean) to authenticated, service_role;
+grant execute on function public.save_lead_partner(bigint, text, text, text, boolean, bigint) to authenticated, service_role;
 grant execute on function public.rotate_lead_partner_secret(bigint) to authenticated, service_role;
 grant execute on function public.save_lead_source(text, text, boolean, integer) to authenticated, service_role;
 
@@ -380,9 +380,22 @@ revoke all on function public.confirm_partial_departure(bigint, bigint[], text) 
 grant execute on function public.confirm_partial_departure(bigint, bigint[], text) to authenticated, service_role;
 revoke all on function public.set_install_date(bigint, timestamp with time zone) from public, anon;
 grant execute on function public.set_install_date(bigint, timestamp with time zone) to authenticated, service_role;
-revoke all on function public.deals_stage_summary() from public, anon;
-grant execute on function public.deals_stage_summary() to authenticated, service_role;
+revoke all on function public.deals_stage_summary(bigint) from public, anon;
+grant execute on function public.deals_stage_summary(bigint) to authenticated, service_role;
 revoke all on table public.install_departures from anon, authenticated;
 grant select on table public.install_departures to authenticated;
 grant all on table public.install_departures to service_role;
 grant all on sequence public.install_departures_id_seq to service_role;
+
+-- Offices
+revoke all on table public.offices from anon, authenticated;
+grant select on table public.offices to authenticated;
+grant all on table public.offices to service_role;
+grant all on sequence public.offices_id_seq to service_role;
+revoke all on function private.office_scope() from public, anon;
+revoke all on function private.can_access_office(bigint) from public, anon;
+grant execute on function private.office_scope() to authenticated, service_role;
+grant execute on function private.can_access_office(bigint) to authenticated, service_role;
+revoke all on function public.set_office_default() from public, anon, authenticated;
+revoke all on function public.set_staff_office(bigint, bigint) from public, anon;
+grant execute on function public.set_staff_office(bigint, bigint) to authenticated, service_role;

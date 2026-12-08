@@ -10,7 +10,7 @@ export const defaultLightModeLogo = lightModeLogo;
 
 export const defaultCurrency = "RUB";
 
-export const defaultTitle = "Бренд-медиа CRM";
+export const defaultTitle = "CRM Наружная реклама";
 
 export const defaultCompanySectors = [
   { value: "retail", label: "Розничная торговля" },

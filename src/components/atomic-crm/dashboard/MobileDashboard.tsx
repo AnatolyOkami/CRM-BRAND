@@ -7,11 +7,11 @@ import { DashboardStepper } from "./DashboardStepper";
 import { Welcome } from "./Welcome";
 import MobileHeader from "../layout/MobileHeader";
 import { MobileContent } from "../layout/MobileContent";
-import { useConfigurationContext } from "../root/ConfigurationContext";
+import { useBranding } from "../offices/useBranding";
 import { config } from "../root/config";
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => {
-  const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
+  const { darkModeLogo, lightModeLogo, title } = useBranding();
   return (
     <>
       <MobileHeader>

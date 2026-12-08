@@ -22,6 +22,9 @@ import {
   type PartnerSecretInfo,
 } from "./PartnerSecretDialog";
 import { partnerFormUrl } from "./partnerLinks";
+import { OfficeBadge } from "../offices/OfficeBadge";
+import { OfficeSelect } from "../offices/OfficeSelect";
+import { useNeedsOffice } from "../offices/useNeedsOffice";
 import { useLeadSources } from "./useLeadSources";
 
 const selectClass =
@@ -41,6 +44,8 @@ export const LeadPartnersSection = () => {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<LeadPartner["kind"]>("partner");
   const [source, setSource] = useState("partner");
+  const needsOffice = useNeedsOffice();
+  const [officeId, setOfficeId] = useState<number | null>(null);
   const [secret, setSecret] = useState<PartnerSecretInfo | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -68,6 +73,7 @@ export const LeadPartnersSection = () => {
         kind,
         source,
         isActive: true,
+        officeId,
       });
       setName("");
       if (saved.secret) {
@@ -127,7 +133,12 @@ export const LeadPartnersSection = () => {
         <TableBody>
           {partners.map((partner) => (
             <TableRow key={partner.id}>
-              <TableCell>{partner.name}</TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-1">
+                  {partner.name}
+                  <OfficeBadge officeId={partner.office_id} />
+                </div>
+              </TableCell>
               <TableCell>
                 {translate(`crm.lead_settings.kinds.${partner.kind}`)}
               </TableCell>
@@ -217,7 +228,22 @@ export const LeadPartnersSection = () => {
               ))}
           </select>
         </div>
-        <Button disabled={!name.trim() || busy} onClick={() => void create()}>
+        {needsOffice && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="new-partner-office" className="text-sm">
+              {translate("crm.offices.label")}
+            </label>
+            <OfficeSelect
+              id="new-partner-office"
+              value={officeId}
+              onChange={setOfficeId}
+            />
+          </div>
+        )}
+        <Button
+          disabled={!name.trim() || busy || (needsOffice && officeId == null)}
+          onClick={() => void create()}
+        >
           {translate("crm.lead_settings.add")}
         </Button>
       </div>

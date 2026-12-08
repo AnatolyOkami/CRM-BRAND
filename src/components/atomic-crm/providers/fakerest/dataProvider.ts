@@ -411,6 +411,9 @@ export const createDataProvider = ({
         replayed: false,
       };
     },
+    setStaffOffice: async () => {
+      // The demo has no offices
+    },
     setStaffRoles: async () => {
       // The demo has no role restrictions
     },
