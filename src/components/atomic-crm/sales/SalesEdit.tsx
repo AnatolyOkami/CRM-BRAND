@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import {
   useDataProvider,
   useEditController,
+  useGetIdentity,
   useGetList,
   useNotify,
   useRecordContext,
@@ -42,6 +43,7 @@ export function SalesEdit() {
   const notify = useNotify();
   const redirect = useRedirect();
   const translate = useTranslate();
+  const { identity } = useGetIdentity();
 
   const { mutate } = useMutation({
     mutationKey: ["signup"],
@@ -114,7 +116,8 @@ export function SalesEdit() {
           >
             <SaleEditTitle />
             <SalesInputs />
-            <StaffOfficeInput />
+            {/* Only the administrator moves people between offices */}
+            {identity?.administrator && <StaffOfficeInput />}
             <StaffRolesInput />
           </SimpleForm>
         </CardContent>

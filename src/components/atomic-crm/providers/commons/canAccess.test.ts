@@ -112,8 +112,19 @@ describe("canAccess with working roles", () => {
       expect(canAccess("admin", params, ["manager"])).toBe(false);
       expect(canAccess("admin", params, ["office_head"])).toBe(true);
       expect(canAccess("admin", params, ["owner"])).toBe(true);
-      expect(canAccess("user", params, ["office_head"])).toBe(false);
+      expect(canAccess("user", params, ["manager"])).toBe(false);
     }
+  });
+
+  it("lets the head of an office manage the people, but not the company settings", () => {
+    expect(
+      canAccess("user", { resource: "sales", action: "list" }, ["office_head"]),
+    ).toBe(true);
+    expect(
+      canAccess("user", { resource: "configuration", action: "edit" }, [
+        "office_head",
+      ]),
+    ).toBe(false);
   });
 
   it("shows the installation board to the sales people and the installers", () => {

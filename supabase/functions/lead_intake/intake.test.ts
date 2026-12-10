@@ -1,9 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
+  isSiteFormCheck,
+  isValidKey,
   isValidSignature,
+  leadFromSiteForm,
   parseIntakeBody,
   signBody,
+  siteSubmissionKey,
   statusOfIntakeError,
 } from "./intake";
 
@@ -125,5 +129,91 @@ describe("statusOfIntakeError", () => {
     expect(statusOfIntakeError("partner_not_found")).toBe(404);
     expect(statusOfIntakeError("contact_required")).toBe(422);
     expect(statusOfIntakeError("connection refused")).toBeNull();
+  });
+});
+
+describe("leadFromSiteForm", () => {
+  const code = "a1b2c3d4e5f60718293a4b5c";
+
+  it("takes the name, the phone and the comment of a Tilda form and keeps the other fields in the description", () => {
+    const lead = leadFromSiteForm(
+      {
+        Name: "Алексей",
+        Phone: "+7 900 123-45-67",
+        Email: "a@example.com",
+        Comment: "Баннер 3×6",
+        Размер: "3×6",
+        formid: "form123",
+        tranid: "1234567:891011",
+        COOKIES: "x=1",
+        utm_source: "yandex",
+      },
+      "1234567:891011",
+      code,
+    );
+    expect(lead).toEqual({
+      code,
+      submission_id: "1234567:891011",
+      name: "Алексей",
+      contact: "+7 900 123-45-67",
+      description: "Баннер 3×6\nE-mail: a@example.com\nРазмер: 3×6",
+      utm: { utm_source: "yandex" },
+    });
+  });
+
+  it("falls back to the e-mail when the form has no phone", () => {
+    const lead = leadFromSiteForm(
+      { name: "Ира", email: "i@example.com" },
+      "abcdefgh",
+      code,
+    );
+    expect(lead.contact).toBe("i@example.com");
+    expect(lead.description).toBeNull();
+  });
+
+  it("reads the fields that a WordPress builder nests, and the names of Contact Form 7", () => {
+    const lead = leadFromSiteForm(
+      {
+        form_fields: { name: "Олег", phone: "+7 911 000-00-00" },
+        "your-message": "Вывеска",
+      },
+      "abcdefgh",
+      code,
+    );
+    expect(lead).toMatchObject({
+      name: "Олег",
+      contact: "+7 911 000-00-00",
+      description: "Вывеска",
+    });
+  });
+
+  it("leaves no contact when the form has neither a phone nor an e-mail", () => {
+    expect(
+      leadFromSiteForm({ name: "Ира" }, "abcdefgh", code).contact,
+    ).toBeNull();
+  });
+});
+
+describe("site forms", () => {
+  it("takes the Tilda transaction as the submission id and ignores a short one", () => {
+    expect(siteSubmissionKey({ tranid: "1234567:891011" })).toBe(
+      "1234567:891011",
+    );
+    expect(siteSubmissionKey({ tranid: "12" })).toBeNull();
+    expect(
+      siteSubmissionKey({ submission_id: "own-key-0001", tranid: "1234567:1" }),
+    ).toBe("own-key-0001");
+  });
+
+  it("recognises the check request of Tilda", () => {
+    expect(isSiteFormCheck({ test: "test" })).toBe(true);
+    expect(isSiteFormCheck({ test: "test", name: "x" })).toBe(false);
+  });
+
+  it("accepts the secret of the link only when it is exactly the same", () => {
+    expect(isValidKey("s3cret-value", "s3cret-value")).toBe(true);
+    expect(isValidKey("s3cret-value", "s3cret-valuE")).toBe(false);
+    expect(isValidKey("s3cret-value", null)).toBe(false);
+    expect(isValidKey("", "")).toBe(false);
   });
 });

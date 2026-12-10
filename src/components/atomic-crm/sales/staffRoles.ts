@@ -10,3 +10,10 @@ export const STAFF_ROLES: StaffRole[] = [
   "shop_signs",
   "installer",
 ];
+
+/** The roles the head of an office hands out: the roles of the office. The workshops and the installers belong to the company. */
+export const OFFICE_STAFF_ROLES: StaffRole[] = [
+  "office_head",
+  "manager",
+  "designer",
+];

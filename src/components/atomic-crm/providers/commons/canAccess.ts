@@ -120,9 +120,9 @@ export const canAccess = <
     return true;
   }
 
-  // Non admins can't access the sales resource
+  // The head of an office manages the people of that office (the server limits them to it); other non admins can't
   if (params.resource === "sales") {
-    return false;
+    return roles != null && isSalesHead(roles);
   }
 
   // Non admins can't access the configuration resource
