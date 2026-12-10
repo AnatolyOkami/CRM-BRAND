@@ -315,3 +315,77 @@ export function isValidKey(secret: string, given: string | null): boolean {
   }
   return difference === 0;
 }
+
+// --- Files of the public form ----------------------------------------------------------------------------------
+// A contractor may add pictures (a photo of the place, a layout) to the lead. They become one note of the deal, so the
+// manager sees them in the comments of the deal, not among the files of the order.
+
+export const MAX_FILES = 5;
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_TITLE = 100;
+
+/** The kinds of file the form accepts, with the extension the stored copy gets (the name given by the sender is never trusted). */
+const FILE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "application/pdf": "pdf",
+};
+
+export type FileInfo = { name: string; type: string; size: number };
+
+export type FilesCheck = { ok: true } | { ok: false; error: string };
+
+export function checkFiles(files: FileInfo[]): FilesCheck {
+  if (files.length > MAX_FILES) return { ok: false, error: "too_many_files" };
+  for (const file of files) {
+    if (!(file.type in FILE_EXTENSIONS)) {
+      return { ok: false, error: "file_type_not_allowed" };
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      return { ok: false, error: "file_too_large" };
+    }
+  }
+  return { ok: true };
+}
+
+export const extensionOfType = (type: string): string =>
+  FILE_EXTENSIONS[type] ?? "bin";
+
+/** The name shown next to the picture: no folders, no control characters, a bounded length. */
+export function fileTitle(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  // eslint-disable-next-line no-control-regex
+  const cleaned = base.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return cleaned.slice(0, MAX_TITLE) || "file";
+}
+
+/**
+ * The public address of the API as the browser sees it. Inside the stack SUPABASE_URL is an internal address, so the
+ * address stored in the note comes from the settings of the function: PUBLIC_API_URL, else the token issuer
+ * (API address, with the /auth/v1 tail of the stock local setup removed), else SUPABASE_URL.
+ */
+export function publicApiUrl(env: {
+  publicApiUrl?: string;
+  jwtIssuer?: string;
+  supabaseUrl?: string;
+}): string {
+  const raw = env.publicApiUrl || env.jwtIssuer || env.supabaseUrl || "";
+  return raw.replace(/\/+$/, "").replace(/\/auth\/v1$/, "");
+}
+
+export const attachmentUrl = (apiUrl: string, bucket: string, path: string) =>
+  `${apiUrl}/storage/v1/object/public/${bucket}/${path}`;
+
+/** The utm labels of a multipart form arrive as one JSON text. */
+export function parseUtmField(value: unknown): unknown {
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}

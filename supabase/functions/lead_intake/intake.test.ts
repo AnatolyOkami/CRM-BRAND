@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
+  attachmentUrl,
+  checkFiles,
+  extensionOfType,
+  fileTitle,
+  parseUtmField,
+  publicApiUrl,
   isSiteFormCheck,
   isValidKey,
   isValidSignature,
@@ -215,5 +221,74 @@ describe("site forms", () => {
     expect(isValidKey("s3cret-value", "s3cret-valuE")).toBe(false);
     expect(isValidKey("s3cret-value", null)).toBe(false);
     expect(isValidKey("", "")).toBe(false);
+  });
+});
+
+describe("files of the public form", () => {
+  const picture = { name: "a.png", type: "image/png", size: 1000 };
+
+  it("accepts up to five pictures and PDF files", () => {
+    expect(checkFiles([])).toEqual({ ok: true });
+    expect(
+      checkFiles([picture, { ...picture, type: "application/pdf" }]),
+    ).toEqual({ ok: true });
+    expect(checkFiles(Array(5).fill(picture))).toEqual({ ok: true });
+  });
+
+  it("refuses a sixth file, a program and a file over ten megabytes", () => {
+    expect(checkFiles(Array(6).fill(picture))).toEqual({
+      ok: false,
+      error: "too_many_files",
+    });
+    expect(
+      checkFiles([
+        { name: "a.exe", type: "application/x-msdownload", size: 1 },
+      ]),
+    ).toEqual({ ok: false, error: "file_type_not_allowed" });
+    expect(checkFiles([{ ...picture, size: 10 * 1024 * 1024 + 1 }])).toEqual({
+      ok: false,
+      error: "file_too_large",
+    });
+  });
+
+  it("stores the copy under an extension chosen by the server, not by the sender", () => {
+    expect(extensionOfType("image/jpeg")).toBe("jpg");
+    expect(extensionOfType("text/html")).toBe("bin");
+  });
+
+  it("shows only the last part of the file name, bounded", () => {
+    expect(fileTitle("C:\\Users\\me\\place.png")).toBe("place.png");
+    expect(fileTitle("../../etc/passwd")).toBe("passwd");
+    expect(fileTitle("")).toBe("file");
+    expect(fileTitle("x".repeat(300))).toHaveLength(100);
+  });
+
+  it("builds the public address from the API address, not the internal one", () => {
+    expect(
+      publicApiUrl({
+        jwtIssuer: "https://api.example.ru/",
+        supabaseUrl: "http://kong:8000",
+      }),
+    ).toBe("https://api.example.ru");
+    expect(publicApiUrl({ jwtIssuer: "http://127.0.0.1:54321/auth/v1" })).toBe(
+      "http://127.0.0.1:54321",
+    );
+    expect(
+      publicApiUrl({
+        publicApiUrl: "https://a.ru",
+        jwtIssuer: "https://b.ru",
+      }),
+    ).toBe("https://a.ru");
+    expect(attachmentUrl("https://a.ru", "attachments", "x.png")).toBe(
+      "https://a.ru/storage/v1/object/public/attachments/x.png",
+    );
+  });
+
+  it("reads the utm labels of a form from their JSON text", () => {
+    expect(parseUtmField('{"utm_source":"avito"}')).toEqual({
+      utm_source: "avito",
+    });
+    expect(parseUtmField("not json")).toBeUndefined();
+    expect(parseUtmField(undefined)).toBeUndefined();
   });
 });

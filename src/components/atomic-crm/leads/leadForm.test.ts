@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { partnerFormUrl, intakeEndpointUrl } from "./partnerLinks";
-import { readUtm, submitLead, validateLeadForm } from "./leadForm";
+import {
+  readUtm,
+  submitLead,
+  validateLeadFiles,
+  validateLeadForm,
+} from "./leadForm";
 
 vi.mock("../root/config", () => ({
   config: {
@@ -75,7 +80,52 @@ describe("partner links", () => {
   });
 });
 
+describe("validateLeadFiles", () => {
+  const picture = { type: "image/png", size: 1000 };
+
+  it("accepts no files, pictures and a PDF", () => {
+    expect(validateLeadFiles([])).toBeNull();
+    expect(
+      validateLeadFiles([picture, { type: "application/pdf", size: 5 }]),
+    ).toBeNull();
+  });
+
+  it("refuses too many files, other kinds of file and big files", () => {
+    expect(validateLeadFiles(Array(6).fill(picture))).toBe(
+      "crm.lead_form.too_many_files",
+    );
+    expect(
+      validateLeadFiles([{ type: "application/x-msdownload", size: 1 }]),
+    ).toBe("crm.lead_form.file_type");
+    expect(
+      validateLeadFiles([{ type: "image/png", size: 10 * 1024 * 1024 + 1 }]),
+    ).toBe("crm.lead_form.file_too_large");
+  });
+});
+
 describe("submitLead", () => {
+  it("sends the files as a form with the fields, without a fixed content type", async () => {
+    const fetcher = vi.fn(
+      async () => new Response(JSON.stringify({ ok: true, duplicate: false })),
+    );
+    const photo = new File(["pixels"], "place.png", { type: "image/png" });
+
+    const result = await submitLead(
+      { ...payload, utm: { utm_source: "avito" }, files: [photo] },
+      fetcher as unknown as typeof fetch,
+    );
+
+    expect(result).toEqual({ ok: true, duplicate: false });
+    const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBeUndefined();
+    expect(headers.apikey).toBe("pk");
+    const form = init.body as FormData;
+    expect(form.get("contact")).toBe("+7 900 123-45-67");
+    expect(form.get("utm")).toBe('{"utm_source":"avito"}');
+    expect((form.getAll("files")[0] as File).name).toBe("place.png");
+  });
+
   it("sends the trimmed lead with the submission id and the key of the project", async () => {
     const fetcher = vi.fn(
       async () => new Response(JSON.stringify({ ok: true, duplicate: false })),
