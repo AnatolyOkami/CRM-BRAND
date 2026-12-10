@@ -1151,6 +1151,12 @@ export const russianCrmMessages = {
       too_long: "Слишком длинный текст",
       description: "Комментарий",
       description_placeholder: "Что нужно клиенту, откуда обращение",
+      files: "Файлы (необязательно)",
+      files_hint: "Фото или макет: до 5 файлов, каждый до 10 МБ.",
+      file_remove: "Убрать",
+      too_many_files: "Можно приложить не больше 5 файлов",
+      file_type: "Подходят картинки (JPG, PNG, WEBP, GIF, HEIC) и PDF",
+      file_too_large: "Файл больше 10 МБ",
       send: "Отправить",
       thanks: "Готово! Заявка отправлена.",
       error:

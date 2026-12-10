@@ -45,6 +45,15 @@
 
 UTM-метки из адреса (`...#/lead/<код>?utm_source=yandex&utm_campaign=spring`) сохраняются в заявке.
 
+В форме обязателен только номер телефона; имя, комментарий и файлы необязательны. Файлы (картинки JPG/PNG/WEBP/GIF/HEIC и PDF,
+до 5 штук, каждый до 10 МБ) попадают не в файлы заказа, а в комментарии сделки: функция `lead_intake` принимает такой запрос как
+`multipart/form-data` (поля `code`, `submission_id`, `name`, `contact`, `description`, `utm` — JSON-текст, `website`, файлы в поле
+`files`), кладёт файлы в хранилище `attachments` под случайными именами и добавляет к сделке одну заметку «Файлы из формы заявки»
+с вложениями. Менеджер видит эту заметку в карточке сделки среди комментариев; картинки показываются миниатюрами. Повторная
+отправка той же формы (тот же `submission_id`) вторую заметку не создаёт. Тип файла проверяется по заявленному типу, расширение
+сохранённой копии выбирает сервер. Для работы адреса файла функции нужен публичный адрес API: он берётся из `PUBLIC_API_URL`, иначе
+из `SB_JWT_ISSUER` (на сервере он уже равен `API_EXTERNAL_URL`).
+
 ## Заявки с сайта
 
 В том же разделе тип «Сайт (запрос с подписью)». После создания CRM один раз показывает секрет и формат запроса; потерянный
@@ -146,7 +155,7 @@ curl -s -X POST https://api.example.ru/functions/v1/lead_intake -H "Content-Type
 | Функция приёма | `supabase/functions/lead_intake/` (разбор запроса и подпись в `intake.ts`, тесты рядом) |
 | Форма партнёра | `src/components/atomic-crm/leads/PartnerLeadForm.tsx`, маршрут `/lead/:code` |
 | Настройки | `leads/LeadIntakePage.tsx`, маршрут `/lead-intake` |
-| Тесты | `supabase/tests/intake-api.test.mjs` (18), `leads/*.test.ts`, `deals/callResultUtils.test.ts`, `deals/boardUtils.test.ts` |
+| Тесты | `supabase/tests/intake-api.test.mjs` (18), `leads/*.test.ts`, `functions/lead_intake/intake.test.ts`, `deals/callResultUtils.test.ts`, `deals/boardUtils.test.ts` |
 
 ## Что не проверялось
 

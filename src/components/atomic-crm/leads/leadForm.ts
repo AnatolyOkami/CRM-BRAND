@@ -8,6 +8,32 @@ const UTM_KEYS = [
   "utm_content",
 ] as const;
 
+export const MAX_LEAD_FILES = 5;
+export const MAX_LEAD_FILE_BYTES = 10 * 1024 * 1024;
+export const LEAD_FILE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "application/pdf",
+];
+
+/** The files of the form are optional; the server checks the same limits again. Returns the message key or null. */
+export const validateLeadFiles = (
+  files: Array<Pick<File, "type" | "size">>,
+): string | null => {
+  if (files.length > MAX_LEAD_FILES) return "crm.lead_form.too_many_files";
+  if (files.some((file) => !LEAD_FILE_TYPES.includes(file.type))) {
+    return "crm.lead_form.file_type";
+  }
+  if (files.some((file) => file.size > MAX_LEAD_FILE_BYTES)) {
+    return "crm.lead_form.file_too_large";
+  }
+  return null;
+};
+
 export interface LeadFormValues {
   name: string;
   contact: string;
@@ -57,6 +83,8 @@ export interface SubmitLeadPayload extends LeadFormValues {
   utm?: Record<string, string>;
   /** A hidden field: people leave it empty, robots fill it */
   website?: string;
+  /** Optional pictures: they become a comment of the deal */
+  files?: File[];
 }
 
 /**
@@ -69,26 +97,36 @@ export const submitLead = async (
 ): Promise<SubmitLeadResult> => {
   if (!config.supabaseUrl) return { ok: true, duplicate: false };
   try {
+    const files = payload.files ?? [];
+    const fields = {
+      code: payload.code,
+      submission_id: payload.submissionId,
+      name: payload.name.trim(),
+      contact: payload.contact.trim(),
+      description: payload.description.trim(),
+      website: payload.website ?? "",
+    };
+    const apikey: Record<string, string> = config.supabasePublishableKey
+      ? { apikey: config.supabasePublishableKey }
+      : {};
+    let request: { headers: Record<string, string>; body: string | FormData };
+    if (files.length > 0) {
+      // The browser sets the content type of a form with the boundary itself
+      const form = new FormData();
+      for (const [name, value] of Object.entries(fields))
+        form.append(name, value);
+      if (payload.utm) form.append("utm", JSON.stringify(payload.utm));
+      for (const file of files) form.append("files", file, file.name);
+      request = { headers: { ...apikey }, body: form };
+    } else {
+      request = {
+        headers: { "Content-Type": "application/json", ...apikey },
+        body: JSON.stringify({ ...fields, utm: payload.utm }),
+      };
+    }
     const response = await fetcher(
       `${config.supabaseUrl}/functions/v1/lead_intake`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(config.supabasePublishableKey
-            ? { apikey: config.supabasePublishableKey }
-            : {}),
-        },
-        body: JSON.stringify({
-          code: payload.code,
-          submission_id: payload.submissionId,
-          name: payload.name.trim(),
-          contact: payload.contact.trim(),
-          description: payload.description.trim(),
-          utm: payload.utm,
-          website: payload.website,
-        }),
-      },
+      { method: "POST", ...request },
     );
     if (response.ok) {
       const body = (await response.json()) as { duplicate?: boolean };
