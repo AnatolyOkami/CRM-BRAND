@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 export type CreateButtonProps = {
   label?: string;
   resource?: string;
+  className?: string;
+  variant?: "default" | "outline";
 };
 
 /**
@@ -37,7 +39,7 @@ export type CreateButtonProps = {
  * );
  */
 export const CreateButton = (props: CreateButtonProps) => {
-  const { label: labelProp } = props;
+  const { label: labelProp, className, variant = "outline" } = props;
   const resource = useResourceContext(props);
   const createPath = useCreatePath();
   const getResourceLabel = useGetResourceLabel();
@@ -57,7 +59,7 @@ export const CreateButton = (props: CreateButtonProps) => {
   });
   return (
     <LinkBase
-      className={cn(buttonVariants({ variant: "outline" }))}
+      className={cn(buttonVariants({ variant }), className)}
       to={link}
       onClick={stopPropagation}
       aria-label={typeof label === "string" ? label : undefined}

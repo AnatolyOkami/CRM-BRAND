@@ -13,7 +13,6 @@ import {
   submitLead,
   validateLeadFiles,
   validateLeadForm,
-  LEAD_FILE_TYPES,
   type LeadFormValues,
 } from "./leadForm";
 
@@ -26,7 +25,6 @@ type Status =
 const failureMessageKey = (error: string): string => {
   if (error === "partner_not_found") return "crm.lead_form.link_invalid";
   if (error === "too_many_files") return "crm.lead_form.too_many_files";
-  if (error === "file_type_not_allowed") return "crm.lead_form.file_type";
   if (error === "file_too_large" || error === "files_too_large") {
     return "crm.lead_form.file_too_large";
   }
@@ -161,7 +159,6 @@ export const PartnerLeadForm = () => {
                   id="lead-files"
                   type="file"
                   multiple
-                  accept={LEAD_FILE_TYPES.join(",")}
                   onChange={(e) => {
                     // appended, so that photos can be added one by one from a phone
                     const chosen = Array.from(e.target.files ?? []);

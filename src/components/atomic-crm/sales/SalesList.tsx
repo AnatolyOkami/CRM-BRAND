@@ -7,13 +7,17 @@ import { SearchInput } from "@/components/admin/search-input";
 import { Badge } from "@/components/ui/badge";
 
 import { TopToolbar } from "../layout/TopToolbar";
+import { canExportData } from "../providers/commons/canAccess";
 
-const SalesListActions = () => (
-  <TopToolbar>
-    <ExportButton />
-    <CreateButton label="resources.sales.action.new" />
-  </TopToolbar>
-);
+const SalesListActions = () => {
+  const { identity } = useGetIdentity();
+  return (
+    <TopToolbar>
+      {canExportData(identity) && <ExportButton />}
+      <CreateButton label="resources.sales.action.new" />
+    </TopToolbar>
+  );
+};
 
 const filters = [<SearchInput source="q" alwaysOn />];
 

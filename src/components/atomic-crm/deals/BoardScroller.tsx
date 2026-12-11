@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import {
   activeGroupIndex,
   dragToScrollLeft,
+  dragToScrollTop,
+  scrollParentOf,
   type GroupSpan,
   isInteractiveTarget,
   wheelToScrollLeft,
@@ -116,9 +118,19 @@ export const BoardScroller = ({
     window.getSelection()?.removeAllRanges();
     const startX = event.clientX;
     const startLeft = el.scrollLeft;
+    // the board is dragged in both directions: sideways it scrolls itself, up and down the page behind it
+    const vertical = scrollParentOf(el);
+    const startY = event.clientY;
+    const startTop = vertical.scrollTop;
     setPanning(true);
     const onMove = (move: PointerEvent) => {
       el.scrollLeft = dragToScrollLeft(el, startLeft, startX, move.clientX);
+      vertical.scrollTop = dragToScrollTop(
+        vertical,
+        startTop,
+        startY,
+        move.clientY,
+      );
     };
     const onUp = () => {
       setPanning(false);
@@ -173,6 +185,7 @@ export const BoardScroller = ({
       <div
         ref={content}
         data-testid="board-content"
+        data-board-content
         className={cn(
           "min-h-[70vh] overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           panning ? "cursor-grabbing select-none" : "cursor-grab",

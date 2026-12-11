@@ -65,15 +65,21 @@ export const NoteAttachments = ({ note }: { note: ContactNote | DealNote }) => {
   );
 };
 
+// Pictures that every browser draws; other image kinds (HEIC from a phone, TIFF, RAW) would show a broken picture
+const SHOWN_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/bmp",
+];
+
 /**
- * Checks whether a mime type corresponds to an image.
+ * Checks whether an attachment can be drawn as a thumbnail by a browser. Any other file is shown as a link.
  *
  * @param mimeType - The attachment mime type.
- * @returns `true` when the mime type starts with `image/`.
+ * @returns `true` when the browser can draw this kind of picture.
  */
-const isImageMimeType = (mimeType?: string): boolean => {
-  if (!mimeType) {
-    return false;
-  }
-  return mimeType.startsWith("image/");
-};
+const isImageMimeType = (mimeType?: string): boolean =>
+  mimeType !== undefined && SHOWN_IMAGE_TYPES.includes(mimeType);

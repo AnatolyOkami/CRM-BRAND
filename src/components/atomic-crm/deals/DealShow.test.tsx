@@ -9,7 +9,9 @@ describe("DealShow", () => {
     );
 
     await expect.element(screen.getByText("Acme deal")).toBeVisible();
-    await expect.element(screen.getByText("Jan 15, 2020")).toBeVisible();
+    await expect
+      .element(screen.getByText("Jan 15, 2020", { exact: false }))
+      .toBeVisible();
     await expect.element(screen.getByText("Past")).toBeVisible();
   });
 

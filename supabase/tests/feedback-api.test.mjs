@@ -81,10 +81,18 @@ describe("the moves of a designer", () => {
 
 describe("the responsible of a deal", () => {
   it("lists the people with their roles for the dropdown", async () => {
-    const res = await rpc(users.m1.token, "list_staff_directory", {});
+    // somebody who works for every office reads the whole directory
+    const res = await rpc(users.admin.token, "list_staff_directory", {});
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const designer = res.body.find((p) => p.id === users.nobody.salesId);
     assert.deepEqual(designer.roles, ["designer"]);
+    // a person of an office reads only the colleagues of the own office
+    const own = await rpc(users.m1.token, "list_staff_directory", {});
+    assert.equal(own.status, 200, JSON.stringify(own.body));
+    const ids = own.body.map((p) => p.id);
+    assert.ok(ids.includes(users.m2.salesId));
+    assert.ok(!ids.includes(users.mixm.salesId));
+    assert.ok(!ids.includes(users.mixhead.salesId));
     // a person without any working role reads nothing
     await setRoles("nobody", []);
     const refused = await rpc(users.nobody.token, "list_staff_directory", {});

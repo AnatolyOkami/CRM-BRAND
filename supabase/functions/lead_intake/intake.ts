@@ -317,21 +317,23 @@ export function isValidKey(secret: string, given: string | null): boolean {
 }
 
 // --- Files of the public form ----------------------------------------------------------------------------------
-// A contractor may add pictures (a photo of the place, a layout) to the lead. They become one note of the deal, so the
-// manager sees them in the comments of the deal, not among the files of the order.
+// A contractor may add any file (a photo, a layout, a document, a video) to the lead. They become one note of the deal,
+// so the manager sees them in the comments of the deal, not among the files of the order.
 
-export const MAX_FILES = 5;
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILES = 10;
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 60 * 1024 * 1024;
 const MAX_TITLE = 100;
 
-/** The kinds of file the form accepts, with the extension the stored copy gets (the name given by the sender is never trusted). */
-const FILE_EXTENSIONS: Record<string, string> = {
+/**
+ * Kinds that a browser shows by itself and that cannot run code: they are stored with their own type. Everything else
+ * is stored as a plain download (octet-stream), so that a file such as .html or .svg never runs from the address of the API.
+ */
+const VIEWABLE_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
   "image/gif": "gif",
-  "image/heic": "heic",
-  "image/heif": "heif",
   "application/pdf": "pdf",
 };
 
@@ -341,21 +343,50 @@ export type FilesCheck = { ok: true } | { ok: false; error: string };
 
 export function checkFiles(files: FileInfo[]): FilesCheck {
   if (files.length > MAX_FILES) return { ok: false, error: "too_many_files" };
-  for (const file of files) {
-    if (!(file.type in FILE_EXTENSIONS)) {
-      return { ok: false, error: "file_type_not_allowed" };
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      return { ok: false, error: "file_too_large" };
-    }
+  if (files.some((file) => file.size > MAX_FILE_BYTES)) {
+    return { ok: false, error: "file_too_large" };
+  }
+  if (files.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL_BYTES) {
+    return { ok: false, error: "file_too_large" };
   }
   return { ok: true };
 }
 
-export const extensionOfType = (type: string): string =>
-  FILE_EXTENSIONS[type] ?? "bin";
+/** The name and the type under which a file is stored; the name is random, the extension is the one of the file when it is harmless. */
+export function storedFile(file: Pick<FileInfo, "name" | "type">): {
+  extension: string;
+  contentType: string;
+} {
+  const viewable = VIEWABLE_TYPES[file.type];
+  if (viewable) return { extension: viewable, contentType: file.type };
+  const given = (file.name.split(".").pop() ?? "").toLowerCase();
+  const harmless =
+    /^[a-z0-9]{1,8}$/.test(given) && !SCRIPT_EXTENSIONS.has(given);
+  return {
+    extension: harmless && file.name.includes(".") ? given : "bin",
+    contentType: "application/octet-stream",
+  };
+}
 
-/** The name shown next to the picture: no folders, no control characters, a bounded length. */
+// Extensions that a browser or a server may run or render with scripts
+const SCRIPT_EXTENSIONS = new Set([
+  "html",
+  "htm",
+  "xhtml",
+  "shtml",
+  "svg",
+  "xml",
+  "js",
+  "mjs",
+  "php",
+  "phtml",
+  "asp",
+  "aspx",
+  "jsp",
+  "swf",
+]);
+
+/** The name shown next to the file: no folders, no control characters, a bounded length. */
 export function fileTitle(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "";
   // eslint-disable-next-line no-control-regex

@@ -17,7 +17,11 @@ import { FilterButton } from "@/components/admin/filter-form";
 import { SearchInput } from "@/components/admin/search-input";
 
 import { DataImportButton } from "../dataImport/DataImportButton";
-import { hasSalesRole, isSalesHead } from "../providers/commons/canAccess";
+import {
+  canExportData,
+  hasSalesRole,
+  isSalesHead,
+} from "../providers/commons/canAccess";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { TopToolbar } from "../layout/TopToolbar";
 import { AccountManagerInput } from "../sales/AccountManagerInput";
@@ -89,6 +93,7 @@ const DealList = () => {
       title={false}
       sort={{ field: "index", order: "DESC" }}
       filters={dealFilters}
+      inlineToolbar
       actions={<DealActions />}
       pagination={null}
     >
@@ -135,11 +140,17 @@ const DealActions = () => {
   // A designer only works the design stages: no new requests, no export of the deals
   const canSell = hasSalesRole(identity?.roles);
   return (
-    <TopToolbar>
+    <TopToolbar className="shrink-0">
       <FilterButton />
       {canImport && canSell && <DataImportButton resource="deals" />}
-      {canSell && <ExportButton />}
-      {canSell && <CreateButton label="crm.board.new_request" />}
+      {canSell && canExportData(identity) && <ExportButton />}
+      {canSell && (
+        <CreateButton
+          label="crm.board.new_request"
+          variant="default"
+          className="bg-green-600 text-white hover:bg-green-700"
+        />
+      )}
     </TopToolbar>
   );
 };

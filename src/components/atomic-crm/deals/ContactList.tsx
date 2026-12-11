@@ -19,6 +19,28 @@ export const ContactList = () => {
             >
               {contact.first_name} {contact.last_name}
             </RouterLink>
+            {contact.phone_jsonb?.map(
+              (phone: { number: string }, index: number) => (
+                <a
+                  key={`phone-${index}`}
+                  href={`tel:${phone.number.replace(/[^\d+]/g, "")}`}
+                  className="text-sm text-primary hover:underline"
+                >
+                  {phone.number}
+                </a>
+              ),
+            )}
+            {contact.email_jsonb?.map(
+              (mail: { email: string }, index: number) => (
+                <a
+                  key={`mail-${index}`}
+                  href={`mailto:${mail.email}`}
+                  className="text-xs text-muted-foreground hover:underline"
+                >
+                  {mail.email}
+                </a>
+              ),
+            )}
             <span className="text-xs text-muted-foreground">
               {contact.title && contact.company_name
                 ? translate("resources.contacts.position_at_company", {

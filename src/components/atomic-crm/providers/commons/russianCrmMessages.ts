@@ -1129,7 +1129,7 @@ export const russianCrmMessages = {
       cancel: "Отмена",
     },
     intake: {
-      change_source: "Уточнить",
+      change_source: "Выбрать источник",
       source_changed: "Источник изменён",
       partner: "Партнёр",
     },
@@ -1140,6 +1140,12 @@ export const russianCrmMessages = {
       choose: "Выберите офис",
       total: "Общая",
       help: "Человек из офиса видит только сделки, клиентов и задачи своего офиса. Цеха, монтажники, владелец и администратор работают со всеми офисами.",
+    },
+    inline: {
+      click_to_edit: "Нажмите, чтобы изменить",
+      saved: "Сохранено",
+      invalid: "Введите корректное значение",
+      error: "Не удалось сохранить, попробуйте ещё раз",
     },
     lead_form: {
       title: "Новая заявка",
@@ -1152,11 +1158,11 @@ export const russianCrmMessages = {
       description: "Комментарий",
       description_placeholder: "Что нужно клиенту, откуда обращение",
       files: "Файлы (необязательно)",
-      files_hint: "Фото или макет: до 5 файлов, каждый до 10 МБ.",
+      files_hint: "Фото, макет или документ: до 10 файлов, каждый до 20 МБ.",
       file_remove: "Убрать",
-      too_many_files: "Можно приложить не больше 5 файлов",
-      file_type: "Подходят картинки (JPG, PNG, WEBP, GIF, HEIC) и PDF",
-      file_too_large: "Файл больше 10 МБ",
+      too_many_files: "Можно приложить не больше 10 файлов",
+      file_too_large:
+        "Файл или все файлы вместе слишком большие (до 20 МБ каждый)",
       send: "Отправить",
       thanks: "Готово! Заявка отправлена.",
       error:
