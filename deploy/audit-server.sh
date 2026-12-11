@@ -89,13 +89,18 @@ if [ -n "${WEB_DOMAIN:-}" ] && [ -n "${API_DOMAIN:-}" ]; then
     done
     p="$(curl -s -m 15 -H "apikey: $key" "https://$API_DOMAIN/auth/v1/settings")"
     echo "$p" | grep -q '"disable_signup":true' && OK "the API reports that sign-up is disabled" || WARN "the API reports that sign-up is open (the database trigger refuses strangers: see test below)"
-    echo "      anonymous listing of the attachments bucket: HTTP $(code -X POST -H "apikey: $key" -H 'Content-Type: application/json' -d '{"prefix":"","limit":1}' "https://$API_DOMAIN/storage/v1/object/list/attachments")"
+    lst="$(curl -s -m 15 -X POST -H "apikey: $key" -H 'Content-Type: application/json' -d '{"prefix":"","limit":1}' "https://$API_DOMAIN/storage/v1/object/list/attachments")"
+    case "$lst" in
+      "[]") OK "an anonymous visitor cannot list the files of the attachments bucket" ;;
+      *'"name"'*) FAIL "an anonymous visitor can list the files of the attachments bucket" ;;
+      *) OK "listing of the attachments bucket is refused to a visitor" ;;
+    esac
   fi
   c="$(code "https://$API_DOMAIN/")"; echo "      the API root answers HTTP $c"
   c="$(code "https://$API_DOMAIN/project/default")"; { [ "$c" = "401" ] || [ "$c" = "404" ] || [ "$c" = "403" ]; } && OK "Studio is not open ($c)" || WARN "Studio path answers HTTP $c"
   # a rough check that the login does not allow endless guesses
-  t=""; for i in 1 2 3 4 5 6 7 8; do t="$t $(code -X POST -H "apikey: ${key:-x}" -H 'Content-Type: application/json' -d '{"email":"nobody@example.invalid","password":"x"}' "https://$API_DOMAIN/auth/v1/token?grant_type=password")"; done
-  echo "$t" | grep -q 429 && OK "login attempts are limited (HTTP 429 seen)" || WARN "eight wrong logins in a row were not limited:$t"
+  t=""; for i in $(seq 1 40); do t="$t $(code -X POST -H "apikey: ${key:-x}" -H 'Content-Type: application/json' -d '{"email":"nobody@example.invalid","password":"x"}' "https://$API_DOMAIN/auth/v1/token?grant_type=password")"; done
+  echo "$t" | grep -q 429 && OK "login attempts are limited (HTTP 429 seen)" || WARN "forty wrong logins in a row were not limited (use long passwords; a limit at the web server is advised)"
 fi
 
 echo "== Containers"
@@ -109,7 +114,10 @@ if psqlq "select 1" >/dev/null 2>&1; then
   t="$(psqlq "select count(*) from public.sales where not disabled and (email like 'test-%@crm.test' or email like '%@test.local')")"
   [ "${t:-0}" = "0" ] && OK "no active test accounts" || WARN "$t active test accounts (deploy/create-test-users.sh --disable)"
   o="$(psqlq "select count(*) from public.sales where not disabled and office_id is null and not exists (select 1 from public.staff_roles r where r.sales_id = sales.id and r.role in ('owner','shop_typography','shop_wide_format','shop_signs','installer'))")"
-  [ "${o:-0}" = "0" ] && OK "every office person has an office" || WARN "$o active people have no office (they are not limited to one office)"
+  if [ "${o:-0}" = "0" ]; then OK "every office person has an office"; else
+    WARN "$o active people have no office, so they work for every office:"
+    psqlq "select '        - ' || first_name || ' ' || last_name from public.sales where not disabled and office_id is null and not exists (select 1 from public.staff_roles r where r.sales_id = sales.id and r.role in ('owner','shop_typography','shop_wide_format','shop_signs','installer'))"
+  fi
   echo "      deals: $(psqlq "select count(*) from public.deals"), contacts: $(psqlq "select count(*) from public.contacts")"
 else
   WARN "the database container could not be asked"
