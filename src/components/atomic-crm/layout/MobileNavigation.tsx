@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,19 +7,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
+  ClipboardPlus,
   Factory,
   HardHat,
   Home,
   KanbanSquare,
   ListTodo,
   Plus,
-  Settings,
   StickyNote,
   UserPlus,
   Users,
 } from "lucide-react";
 import { useGetIdentity, useTranslate } from "ra-core";
-import { Link, matchPath, useLocation, useMatch } from "react-router";
+import {
+  Link,
+  matchPath,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router";
 import { ContactCreateSheet } from "../contacts/ContactCreateSheet";
 import { useState } from "react";
 import { NoteCreateSheet } from "../notes/NoteCreateSheet";
@@ -31,35 +37,52 @@ import {
   hasSalesRole,
 } from "../providers/commons/canAccess";
 
+type Section =
+  "/" | "/contacts" | "/tasks" | "/deals" | "/production" | "/installation";
+
+/** The section of the bar that the address belongs to; null for a page that has no tab (settings, a company). */
+const sectionOf = (pathname: string): Section | null => {
+  if (matchPath("/", pathname)) return "/";
+  for (const section of [
+    "/contacts",
+    "/tasks",
+    "/deals",
+    "/production",
+    "/installation",
+  ] as const) {
+    if (matchPath(`${section}/*`, pathname)) return section;
+  }
+  return null;
+};
+
+/**
+ * The tab bar of a phone, as in a native app: five equal places, the current section lit. A sales person has
+ * Sales, Home, the round "+" in the middle, Tasks and Clients; the settings are in the right corner of the top bar.
+ */
 export const MobileNavigation = () => {
   const location = useLocation();
   const translate = useTranslate();
   const { identity } = useGetIdentity();
   const roles = identity?.roles;
+  const current = sectionOf(location.pathname);
 
-  let currentPath: string | boolean = "/";
-  if (matchPath("/", location.pathname)) {
-    currentPath = "/";
-  } else if (matchPath("/contacts/*", location.pathname)) {
-    currentPath = "/contacts";
-  } else if (matchPath("/companies/*", location.pathname)) {
-    currentPath = "/companies";
-  } else if (matchPath("/tasks/*", location.pathname)) {
-    currentPath = "/tasks";
-  } else if (matchPath("/deals/*", location.pathname)) {
-    currentPath = "/deals";
-  } else if (matchPath("/production/*", location.pathname)) {
-    currentPath = "/production";
-  } else if (matchPath("/installation/*", location.pathname)) {
-    currentPath = "/installation";
-  } else {
-    currentPath = false;
-  }
+  const tab = (
+    href: Section,
+    Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>,
+    label: string,
+  ) => (
+    <NavigationButton
+      href={href}
+      Icon={Icon}
+      label={label}
+      isActive={current === href}
+    />
+  );
 
   return (
     <nav
       aria-label={translate("crm.navigation.label")}
-      className="fixed bottom-0 left-0 right-0 z-50 bg-secondary h-14"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background/95 backdrop-blur"
       style={{
         // viewport-fit=cover (index.html) lets the app draw under the home bar:
         // keep the bar clear of it on notched phones, installed or not.
@@ -67,68 +90,34 @@ export const MobileNavigation = () => {
         height: "calc(3.5rem + env(safe-area-inset-bottom))",
       }}
     >
-      <div className="flex justify-center">
-        {identity != null && !hasSalesRole(roles) ? (
-          <>
-            {hasDesignerRole(roles) && (
-              <NavigationButton
-                href="/deals"
-                Icon={KanbanSquare}
-                label={translate("crm.menu.sales")}
-                isActive={currentPath === "/deals"}
-              />
-            )}
-            {hasProductionRole(roles) && (
-              <NavigationButton
-                href="/production"
-                Icon={Factory}
-                label={translate("crm.menu.production")}
-                isActive={currentPath === "/production"}
-              />
-            )}
-            {hasInstallerRole(roles) && (
-              <NavigationButton
-                href="/installation"
-                Icon={HardHat}
-                label={translate("crm.menu.installation")}
-                isActive={currentPath === "/installation"}
-              />
-            )}
-            <SettingsButton isProfile />
-          </>
-        ) : (
-          <>
-            <NavigationButton
-              href="/"
-              Icon={Home}
-              label={translate("ra.page.dashboard")}
-              isActive={currentPath === "/"}
-            />
-            <NavigationButton
-              href="/contacts"
-              Icon={Users}
-              label={translate("resources.contacts.name", {
-                smart_count: 2,
-              })}
-              isActive={currentPath === "/contacts"}
-            />
+      {identity != null && !hasSalesRole(roles) ? (
+        <div className="flex h-14 items-stretch justify-around">
+          {hasDesignerRole(roles) &&
+            tab("/deals", KanbanSquare, translate("crm.menu.sales"))}
+          {hasProductionRole(roles) &&
+            tab("/production", Factory, translate("crm.menu.production"))}
+          {hasInstallerRole(roles) &&
+            tab("/installation", HardHat, translate("crm.menu.installation"))}
+        </div>
+      ) : (
+        <div className="grid h-14 grid-cols-5 items-stretch">
+          {tab("/deals", KanbanSquare, translate("crm.menu.sales"))}
+          {tab("/", Home, translate("ra.page.dashboard"))}
+          <div className="flex items-start justify-center">
             <CreateButton />
-            <NavigationButton
-              href="/tasks"
-              Icon={ListTodo}
-              label={translate("resources.tasks.name", { smart_count: 2 })}
-              isActive={currentPath === "/tasks"}
-            />
-            <NavigationButton
-              href="/deals"
-              Icon={KanbanSquare}
-              label={translate("crm.menu.sales")}
-              isActive={currentPath === "/deals"}
-            />
-            <SettingsButton />
-          </>
-        )}
-      </div>
+          </div>
+          {tab(
+            "/tasks",
+            ListTodo,
+            translate("resources.tasks.name", { smart_count: 2 }),
+          )}
+          {tab(
+            "/contacts",
+            Users,
+            translate("resources.contacts.name", { smart_count: 2 }),
+          )}
+        </div>
+      )}
     </nav>
   );
 };
@@ -146,19 +135,30 @@ const NavigationButton = ({
 }) => (
   <Link
     to={href}
+    aria-current={isActive ? "page" : undefined}
     className={cn(
-      buttonVariants({ variant: "ghost" }),
-      "flex-col gap-1 h-auto py-2 px-1 rounded-md w-16",
-      isActive ? null : "text-muted-foreground",
+      "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors",
+      isActive ? "text-primary" : "text-muted-foreground",
     )}
   >
-    <Icon className="size-6" />
-    <span className="text-[0.6rem] font-medium">{label}</span>
+    {isActive && (
+      <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" />
+    )}
+    <Icon className="size-6" strokeWidth={isActive ? 2.4 : 1.8} />
+    <span
+      className={cn(
+        "max-w-full truncate text-[0.7rem]",
+        isActive ? "font-semibold" : "font-medium",
+      )}
+    >
+      {label}
+    </span>
   </Link>
 );
 
 const CreateButton = () => {
   const translate = useTranslate();
+  const navigate = useNavigate();
   const contact_id = useMatch("/contacts/:id/*")?.params.id;
   const [contactCreateOpen, setContactCreateOpen] = useState(false);
   const [noteCreateOpen, setNoteCreateOpen] = useState(false);
@@ -186,14 +186,22 @@ const CreateButton = () => {
             <Button
               variant="default"
               size="icon"
-              className="h-16 w-16 rounded-full -mt-3"
+              className="-mt-4 size-14 rounded-full shadow-lg ring-4 ring-background"
               aria-label={translate("ra.action.create")}
             />
           }
         >
-          <Plus className="size-10" />
+          <Plus className="size-8" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="center">
+        <DropdownMenuContent align="center" side="top" sideOffset={12}>
+          {/* The request of a customer is what a sales person creates most often */}
+          <DropdownMenuItem
+            className="h-12 gap-3 px-4 text-base"
+            onClick={() => navigate("/deals/create")}
+          >
+            <ClipboardPlus className="size-5" />
+            {translate("crm.board.new_request")}
+          </DropdownMenuItem>
           <DropdownMenuItem
             className="h-12 gap-3 px-4 text-base"
             onClick={() => {
@@ -224,21 +232,5 @@ const CreateButton = () => {
         </DropdownMenuContent>
       </DropdownMenu>
     </>
-  );
-};
-
-/** For the roles without the settings of the company the page is only the profile and the sign-out */
-const SettingsButton = ({ isProfile = false }: { isProfile?: boolean }) => {
-  const translate = useTranslate();
-  const location = useLocation();
-  const isActive = !!matchPath("/settings", location.pathname);
-
-  return (
-    <NavigationButton
-      href="/settings"
-      Icon={Settings}
-      label={translate(isProfile ? "crm.profile.title" : "crm.settings.title")}
-      isActive={isActive}
-    />
   );
 };

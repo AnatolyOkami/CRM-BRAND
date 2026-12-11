@@ -586,6 +586,15 @@ export const englishCrmMessages = {
       light: "Light",
       system: "System",
     },
+    home: {
+      greeting: "Hello, %{name}",
+      greeting_anonymous: "Hello",
+      tasks: "My tasks",
+      overdue: "Overdue",
+      today: "Due today",
+      pipeline: "Deals by block",
+      open_board: "Open the sales board",
+    },
     menu: {
       tasks: "Tasks",
       sales: "Sales",

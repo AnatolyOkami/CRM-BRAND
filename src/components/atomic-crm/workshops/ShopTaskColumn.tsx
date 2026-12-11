@@ -62,7 +62,7 @@ export const ShopTaskColumn = ({
   const allLoaded = total != null && orders.length >= total;
 
   return (
-    <div className="flex w-72 shrink-0 flex-col pb-8">
+    <div className="flex w-[82vw] max-w-80 shrink-0 snap-center flex-col pb-8 md:w-72 md:snap-align-none">
       <BoardColumnHeader label={label} count={total ?? orders.length} />
       <Droppable droppableId={droppableId}>
         {(provided, snapshot) => (

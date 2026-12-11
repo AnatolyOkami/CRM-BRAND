@@ -26,7 +26,7 @@ export const InstallColumn = ({
   canAct,
   canManage,
   actions,
-  className = "w-72 shrink-0",
+  className = "w-[82vw] max-w-80 shrink-0 snap-center md:w-72 md:snap-align-none",
 }: {
   status: InstallStatus;
   label: string;

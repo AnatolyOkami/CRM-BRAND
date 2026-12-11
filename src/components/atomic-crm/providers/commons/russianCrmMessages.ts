@@ -583,6 +583,15 @@ export const russianCrmMessages = {
         },
       },
     },
+    home: {
+      greeting: "Здравствуйте, %{name}",
+      greeting_anonymous: "Здравствуйте",
+      tasks: "Мои задачи",
+      overdue: "Просрочено",
+      today: "На сегодня",
+      pipeline: "Заявки по блокам",
+      open_board: "Открыть доску продаж",
+    },
     menu: {
       tasks: "Задачи",
       sales: "Продажи",

@@ -148,7 +148,7 @@ const DealActions = () => {
         <CreateButton
           label="crm.board.new_request"
           variant="default"
-          className="bg-green-600 text-white hover:bg-green-700"
+          className="bg-green-600 text-white hover:bg-green-700 max-md:hidden"
         />
       )}
     </TopToolbar>

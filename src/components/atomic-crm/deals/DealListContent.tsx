@@ -173,7 +173,11 @@ export const UnifiedBoard = ({
 
   return (
     <>
-      {viewer.canSell && <StageSummary />}
+      {viewer.canSell && (
+        <div className="max-md:hidden">
+          <StageSummary />
+        </div>
+      )}
       <DragDropContext onDragEnd={onDragEnd}>
         <BoardScroller
           groups={groups.map((group) => ({
@@ -258,7 +262,7 @@ export const DealListContent = () => {
 
 /** A column of the cards of a workshop or of the installation: they come with the next stages of the work. */
 const CardColumn = ({ label }: { label: string }) => (
-  <div className="flex w-72 shrink-0 flex-col pb-8">
+  <div className="flex w-[82vw] max-w-80 shrink-0 snap-center flex-col pb-8 md:w-72 md:snap-align-none">
     <BoardColumnHeader label={label} count={0} />
     <div className="mt-2 min-h-24 rounded-2xl border border-dashed" />
   </div>
