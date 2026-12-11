@@ -1040,6 +1040,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/BoardColumnHeader.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/dataImport/useImportableResources.ts",
           "type": "registry:component"
         },
