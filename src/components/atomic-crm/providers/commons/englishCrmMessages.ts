@@ -723,6 +723,7 @@ export const englishCrmMessages = {
       overpaid: "Overpaid %{amount}",
       unknown_amount: "Not specified",
       add_payment: "Register a payment",
+      corrected_total: "The paid sum was corrected",
       add_refund: "Register a refund",
       kind: { payment: "Payment", refund: "Refund" },
       amount: "Amount, ₽",
@@ -1132,10 +1133,14 @@ export const englishCrmMessages = {
       saved: "The call result is saved",
       cancel: "Cancel",
     },
+    attachments: {
+      download: "Download",
+    },
     intake: {
       change_source: "Clarify",
       source_changed: "The source is changed",
       partner: "Partner",
+      contact: "Contact of the request",
     },
     offices: {
       label: "Office",

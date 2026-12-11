@@ -552,6 +552,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/notes/downloadUrl.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/notes/StatusSelector.tsx",
           "type": "registry:component"
         },
@@ -1016,6 +1020,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/DealContactFact.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/DealColumn.tsx",
           "type": "registry:component"
         },
@@ -1025,10 +1033,6 @@
         },
         {
           "path": "src/components/atomic-crm/deals/DealArchivedList.tsx",
-          "type": "registry:component"
-        },
-        {
-          "path": "src/components/atomic-crm/deals/ContactList.tsx",
           "type": "registry:component"
         },
         {

@@ -720,6 +720,7 @@ export const russianCrmMessages = {
       overpaid: "Переплата %{amount}",
       unknown_amount: "Не указана",
       add_payment: "Принять платёж",
+      corrected_total: "Исправлена сумма оплаты",
       add_refund: "Оформить возврат",
       kind: { payment: "Платёж", refund: "Возврат" },
       amount: "Сумма, ₽",
@@ -1128,10 +1129,14 @@ export const russianCrmMessages = {
       saved: "Результат звонка записан",
       cancel: "Отмена",
     },
+    attachments: {
+      download: "Скачать",
+    },
     intake: {
       change_source: "Выбрать источник",
       source_changed: "Источник изменён",
       partner: "Партнёр",
+      contact: "Контакт заявки",
     },
     offices: {
       label: "Офис",
