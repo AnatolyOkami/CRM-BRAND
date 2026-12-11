@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { PhoneCall } from "lucide-react";
+import { ChevronDown, PhoneCall } from "lucide-react";
 import {
   useDataProvider,
   useGetOne,
@@ -37,8 +37,8 @@ const UTM_LABELS = [
 ] as const;
 
 /**
- * Where the lead came from (the source can be clarified by any manager), who sent it, and the button
- * with which the manager records the result of a call.
+ * The cells of the grid of the card about the origin of the lead: the source (a click on its name lets any manager
+ * clarify it), the partner who sent it, the UTM labels, and the button with which the manager records a call.
  */
 export const DealIntake = ({ deal }: { deal: Deal }) => {
   const translate = useTranslate();
@@ -81,51 +81,59 @@ export const DealIntake = ({ deal }: { deal: Deal }) => {
         (key) => `${key}=${deal.utm?.[key]}`,
       )
     : [];
+  const caption = translate("resources.deals.fields.source");
+  const sourceLabel = labelOf(deal.source);
+  const others = selectableFor(deal.source).filter(
+    (source) => source.code !== deal.source,
+  );
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="flex flex-col">
+    <>
+      <div className="flex min-w-0 flex-col">
         <span className="text-xs tracking-wide text-muted-foreground">
-          {translate("resources.deals.fields.source")}
+          {caption}
         </span>
-        <span className="flex items-center gap-1 text-sm">
-          {labelOf(deal.source)}
-          {canSell && !deal.archived_at && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button variant="link" size="sm" className="h-auto p-0" />
-                }
-              >
-                {translate("crm.intake.change_source")}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {selectableFor(deal.source)
-                  .filter((source) => source.code !== deal.source)
-                  .map((source) => (
-                    <DropdownMenuItem
-                      key={source.code}
-                      onClick={() => void changeSource(source.code)}
-                    >
-                      {source.label}
-                    </DropdownMenuItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </span>
+        {canSell && !deal.archived_at && others.length > 0 ? (
+          // The name of the source is the control: a click opens the list of the other sources
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={`${caption}: ${translate("crm.intake.change_source")}`}
+                  className="-mx-1 flex items-center gap-1 rounded px-1 text-left text-sm hover:bg-muted"
+                />
+              }
+            >
+              {sourceLabel}
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {others.map((source) => (
+                <DropdownMenuItem
+                  key={source.code}
+                  onClick={() => void changeSource(source.code)}
+                >
+                  {source.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <span className="text-sm">{sourceLabel}</span>
+        )}
       </div>
       {deal.partner_id != null && <PartnerName id={deal.partner_id} />}
       {utm.length > 0 && (
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <span className="text-xs tracking-wide text-muted-foreground">
             UTM
           </span>
-          <span className="text-sm">{utm.join(", ")}</span>
+          <span className="break-words text-sm">{utm.join(", ")}</span>
         </div>
       )}
       {canSell && deal.sales_id != null && !closed && !deal.archived_at && (
-        <>
+        <div className="col-span-full">
           <Button variant="outline" size="sm" onClick={() => setCallOpen(true)}>
             <PhoneCall className="mr-1 h-4 w-4" />
             {translate("crm.board.call_result")}
@@ -134,9 +142,9 @@ export const DealIntake = ({ deal }: { deal: Deal }) => {
             deal={callOpen ? deal : null}
             onClose={() => setCallOpen(false)}
           />
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 };
 
@@ -144,7 +152,7 @@ const PartnerName = ({ id }: { id: Identifier }) => {
   const translate = useTranslate();
   const { data } = useGetOne<LeadPartner>("lead_partners", { id });
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <span className="text-xs tracking-wide text-muted-foreground">
         {translate("crm.intake.partner")}
       </span>

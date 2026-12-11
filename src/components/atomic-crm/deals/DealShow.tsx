@@ -43,6 +43,8 @@ import { DealFinish } from "./DealFinish";
 import { DealHistory } from "./DealHistory";
 import { DealTasks } from "./DealTasks";
 import { DealIntake } from "./DealIntake";
+import { DealStageField } from "./DealStageField";
+import { InlineDealField } from "./InlineDealField";
 import { DealPayments } from "./DealPayments";
 import { PaymentReminder } from "./PaymentReminder";
 import { DealMaterials } from "../workshops/DealMaterials";
@@ -53,7 +55,6 @@ import { InstallInfoBlock } from "../design/InstallInfoBlock";
 import { dealNeedsInstall } from "../design/designFlow";
 import { DealWorkshops } from "../workshops/DealWorkshops";
 import {
-  findDealLabel,
   formatDealCategories,
   formatISODateString,
   isISODateString,
@@ -80,7 +81,7 @@ export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
 
 const DealShowContent = () => {
   const translate = useTranslate();
-  const { dealStages, dealCategories, currency } = useConfigurationContext();
+  const { dealCategories, currency } = useConfigurationContext();
   const record = useRecordContext<Deal>();
   const [locale = "ru"] = useLocaleState();
   const timeZone = useCompanyTimeZone();
@@ -112,7 +113,14 @@ const DealShowContent = () => {
               >
                 <CompanyAvatar />
               </ReferenceField>
-              <h2 className="text-xl font-semibold">{record.name}</h2>
+              <InlineDealField
+                deal={record}
+                field="name"
+                kind="text"
+                canEdit={canSell && !record.archived_at}
+                display={record.name}
+                className="text-xl font-semibold"
+              />
             </div>
             <div
               className={`flex flex-wrap gap-2 ${record.archived_at ? "" : "pr-10"}`}
@@ -131,69 +139,65 @@ const DealShowContent = () => {
             </div>
           </div>
 
-          <div className="m-4 flex flex-wrap gap-x-8 gap-y-3">
-            <div className="flex flex-col">
-              <span className="text-xs text-muted-foreground tracking-wide">
-                {translate("resources.deals.fields.expected_closing_date")}
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="text-sm">
+          {/* One grid for the facts of the deal: two rows of four, every value under its caption */}
+          <div className="m-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            <InlineDealField
+              deal={record}
+              field="expected_closing_date"
+              kind="date"
+              label={translate("resources.deals.fields.expected_closing_date")}
+              canEdit={canSell && !record.archived_at}
+              display={
+                <span className="flex flex-wrap items-center gap-2">
                   {closingDate == null
                     ? translate("resources.deals.no_closing_date")
                     : (formatISODateString(closingDate) ??
                       translate("resources.deals.invalid_date"))}
+                  {isISODateString(closingDate) &&
+                  new Date(closingDate) < new Date() ? (
+                    <Badge variant="destructive">
+                      {translate("crm.common.past")}
+                    </Badge>
+                  ) : null}
                 </span>
-                {isISODateString(closingDate) &&
-                new Date(closingDate) < new Date() ? (
-                  <Badge variant="destructive">
-                    {translate("crm.common.past")}
-                  </Badge>
-                ) : null}
-              </div>
-            </div>
+              }
+            />
 
             {/* The money is for the sales people: the designer works with the layout */}
-            <div className={canSell ? "flex flex-col" : "hidden"}>
-              <span className="text-xs text-muted-foreground tracking-wide">
-                {translate("resources.deals.fields.amount")}
-              </span>
-              <span className="text-sm">
-                {record.amount == null
-                  ? "—"
-                  : record.amount.toLocaleString("ru-RU", {
-                      style: "currency",
-                      currency,
-                      maximumFractionDigits: 0,
-                    })}
-              </span>
-            </div>
-
-            {!!record.categories?.length && (
-              <div className="flex flex-col">
-                <span className="text-xs text-muted-foreground tracking-wide">
-                  {translate("resources.deals.fields.categories")}
-                </span>
-                <span className="text-sm">
-                  {formatDealCategories(dealCategories, record.categories)}
-                </span>
-              </div>
+            {canSell && (
+              <InlineDealField
+                deal={record}
+                field="amount"
+                kind="number"
+                label={translate("resources.deals.fields.amount")}
+                canEdit={!record.archived_at}
+                display={
+                  record.amount == null
+                    ? "—"
+                    : record.amount.toLocaleString("ru-RU", {
+                        style: "currency",
+                        currency,
+                        maximumFractionDigits: 0,
+                      })
+                }
+              />
             )}
 
-            <div className="flex flex-col">
-              <span className="text-xs text-muted-foreground tracking-wide">
-                {translate("resources.deals.fields.stage")}
-              </span>
-              <span className="text-sm">
-                {findDealLabel(dealStages, record.stage)}
-              </span>
-            </div>
-          </div>
+            <DealStageField
+              deal={record}
+              canSell={canSell}
+              canDesign={canDesign}
+            />
 
-          <div className="m-4">
+            {!!record.categories?.length && (
+              <DealFact
+                label={translate("resources.deals.fields.categories")}
+                value={formatDealCategories(dealCategories, record.categories)}
+              />
+            )}
+
             <DealIntake deal={record} />
-          </div>
 
-          <div className="m-4 grid gap-4 sm:grid-cols-4">
             <DealFact
               label={translate("resources.deals.fields.received_at")}
               value={formatCompanyDateTime(
@@ -238,7 +242,7 @@ const DealShowContent = () => {
               />
             )}
             {record.contract_link && (
-              <div className="flex flex-col">
+              <div className="flex min-w-0 flex-col">
                 <span className="text-xs tracking-wide text-muted-foreground">
                   {translate("crm.order.contract_link")}
                 </span>
@@ -369,7 +373,7 @@ const DealShowContent = () => {
 };
 
 const DealFact = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex flex-col">
+  <div className="flex min-w-0 flex-col">
     <span className="text-xs tracking-wide text-muted-foreground">{label}</span>
     <span className="text-sm">{value}</span>
   </div>

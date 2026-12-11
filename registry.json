@@ -896,6 +896,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/inlineValue.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/index.ts",
           "type": "registry:component"
         },
@@ -952,7 +956,15 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/deals/InlineDealField.tsx",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/deals/DealTasks.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/deals/DealStageField.tsx",
           "type": "registry:component"
         },
         {

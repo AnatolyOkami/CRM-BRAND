@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   attachmentUrl,
   checkFiles,
-  extensionOfType,
   fileTitle,
+  storedFile,
   parseUtmField,
   publicApiUrl,
   isSiteFormCheck,
@@ -227,33 +227,57 @@ describe("site forms", () => {
 describe("files of the public form", () => {
   const picture = { name: "a.png", type: "image/png", size: 1000 };
 
-  it("accepts up to five pictures and PDF files", () => {
+  it("accepts files of any kind, up to ten", () => {
     expect(checkFiles([])).toEqual({ ok: true });
     expect(
-      checkFiles([picture, { ...picture, type: "application/pdf" }]),
+      checkFiles([
+        picture,
+        { name: "layout.cdr", type: "", size: 5 },
+        { name: "doc.docx", type: "application/msword", size: 5 },
+      ]),
     ).toEqual({ ok: true });
-    expect(checkFiles(Array(5).fill(picture))).toEqual({ ok: true });
+    expect(checkFiles(Array(10).fill(picture))).toEqual({ ok: true });
   });
 
-  it("refuses a sixth file, a program and a file over ten megabytes", () => {
-    expect(checkFiles(Array(6).fill(picture))).toEqual({
+  it("refuses an eleventh file, a file over twenty megabytes and a heavy set", () => {
+    expect(checkFiles(Array(11).fill(picture))).toEqual({
       ok: false,
       error: "too_many_files",
     });
-    expect(
-      checkFiles([
-        { name: "a.exe", type: "application/x-msdownload", size: 1 },
-      ]),
-    ).toEqual({ ok: false, error: "file_type_not_allowed" });
-    expect(checkFiles([{ ...picture, size: 10 * 1024 * 1024 + 1 }])).toEqual({
+    expect(checkFiles([{ ...picture, size: 20 * 1024 * 1024 + 1 }])).toEqual({
       ok: false,
       error: "file_too_large",
     });
+    expect(
+      checkFiles(Array(4).fill({ ...picture, size: 19 * 1024 * 1024 })),
+    ).toEqual({ ok: false, error: "file_too_large" });
   });
 
-  it("stores the copy under an extension chosen by the server, not by the sender", () => {
-    expect(extensionOfType("image/jpeg")).toBe("jpg");
-    expect(extensionOfType("text/html")).toBe("bin");
+  it("keeps the type of pictures and PDF, everything else is stored as a plain download", () => {
+    expect(storedFile({ name: "x.JPG", type: "image/jpeg" })).toEqual({
+      extension: "jpg",
+      contentType: "image/jpeg",
+    });
+    expect(storedFile({ name: "plan.dwg", type: "" })).toEqual({
+      extension: "dwg",
+      contentType: "application/octet-stream",
+    });
+    expect(storedFile({ name: "photo.heic", type: "image/heic" })).toEqual({
+      extension: "heic",
+      contentType: "application/octet-stream",
+    });
+  });
+
+  it("never stores a file that could run in the browser under its own name or type", () => {
+    for (const name of ["a.html", "b.svg", "c.js", "d.php", "noext"]) {
+      expect(storedFile({ name, type: "text/html" })).toEqual({
+        extension: "bin",
+        contentType: "application/octet-stream",
+      });
+    }
+    expect(storedFile({ name: "x.exe/../../y", type: "" }).extension).toBe(
+      "bin",
+    );
   });
 
   it("shows only the last part of the file name, bounded", () => {

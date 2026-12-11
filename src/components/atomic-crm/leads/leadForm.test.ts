@@ -81,25 +81,23 @@ describe("partner links", () => {
 });
 
 describe("validateLeadFiles", () => {
-  const picture = { type: "image/png", size: 1000 };
+  const picture = { size: 1000 };
 
-  it("accepts no files, pictures and a PDF", () => {
+  it("accepts no files and files of any kind", () => {
     expect(validateLeadFiles([])).toBeNull();
-    expect(
-      validateLeadFiles([picture, { type: "application/pdf", size: 5 }]),
-    ).toBeNull();
+    expect(validateLeadFiles([picture, { size: 5 }])).toBeNull();
   });
 
-  it("refuses too many files, other kinds of file and big files", () => {
-    expect(validateLeadFiles(Array(6).fill(picture))).toBe(
+  it("refuses too many files, a big file and a heavy set", () => {
+    expect(validateLeadFiles(Array(11).fill(picture))).toBe(
       "crm.lead_form.too_many_files",
     );
-    expect(
-      validateLeadFiles([{ type: "application/x-msdownload", size: 1 }]),
-    ).toBe("crm.lead_form.file_type");
-    expect(
-      validateLeadFiles([{ type: "image/png", size: 10 * 1024 * 1024 + 1 }]),
-    ).toBe("crm.lead_form.file_too_large");
+    expect(validateLeadFiles([{ size: 20 * 1024 * 1024 + 1 }])).toBe(
+      "crm.lead_form.file_too_large",
+    );
+    expect(validateLeadFiles(Array(4).fill({ size: 19 * 1024 * 1024 }))).toBe(
+      "crm.lead_form.file_too_large",
+    );
   });
 });
 

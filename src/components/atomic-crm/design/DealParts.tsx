@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Circle, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle, Trash2 } from "lucide-react";
 import {
   useDataProvider,
   useGetList,
@@ -37,6 +37,8 @@ export const DealParts = ({
   const [name, setName] = useState("");
   const [clientLayout, setClientLayout] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Closed at first: the manager opens the parts only when the order is approved piece by piece
+  const [open, setOpen] = useState(false);
   const { data } = useGetList<DealPart>("deal_parts", {
     filter: { deal_id: dealId },
     pagination: { page: 1, perPage: 100 },
@@ -83,21 +85,33 @@ export const DealParts = ({
       aria-label={translate("crm.parts.title")}
       className="flex flex-col gap-2"
     >
-      <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        {translate("crm.parts.title")}
-        {summary.total > 0 && (
-          <Badge variant="outline" className="bg-background/70">
-            {translate("crm.parts.summary", {
-              approved: summary.approved,
-              total: summary.total,
-            })}
-          </Badge>
-        )}
+      <h3 className="text-sm font-semibold">
+        <button
+          type="button"
+          aria-expanded={open}
+          className="flex w-full flex-wrap items-center gap-2 text-left"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+          />
+          {translate("crm.parts.title")}
+          {summary.total > 0 && (
+            <Badge variant="outline" className="bg-background/70">
+              {translate("crm.parts.summary", {
+                approved: summary.approved,
+                total: summary.total,
+              })}
+            </Badge>
+          )}
+        </button>
       </h3>
-      <p className="text-xs text-muted-foreground">
-        {translate("crm.parts.hint")}
-      </p>
-      {parts.length === 0 ? (
+      {open && (
+        <p className="text-xs text-muted-foreground">
+          {translate("crm.parts.hint")}
+        </p>
+      )}
+      {!open ? null : parts.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {translate("crm.parts.none")}
         </p>
@@ -167,7 +181,7 @@ export const DealParts = ({
           ))}
         </ul>
       )}
-      {canEdit && (
+      {open && canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
             aria-label={translate("crm.parts.name")}

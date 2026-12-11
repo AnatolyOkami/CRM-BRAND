@@ -1672,6 +1672,7 @@ declare
   v_other text;
   v_title text;
   v_k text;
+  v_number bigint;
 begin
   select * into v_partner from public.lead_partners p where p.code = p_partner_code and p.is_active;
   if not found then
@@ -1715,19 +1716,23 @@ begin
     v_other := v_contact;
   end if;
 
+  -- the number of the deal is known before it is created: a request without a name is called by it
+  v_number := nextval(pg_get_serial_sequence('public.deals', 'id'));
+
   insert into public.contacts (first_name, last_name, email_jsonb, phone_jsonb, background, first_seen, last_seen, status, office_id)
-  values (coalesce(v_name, 'Клиент'), '', v_email, v_phone,
+  values (coalesce(v_name, 'Заявка №' || v_number), '', v_email, v_phone,
     case when v_other is null then null else 'Контакт из формы: ' || v_other end, now(), now(), 'cold', v_partner.office_id)
   returning id into v_contact_id;
 
   v_title := case
-    when v_desc is null then 'Заявка от ' || coalesce(v_name, v_contact)
+    when v_desc is null then 'Заявка №' || v_number
     when length(v_desc) > 60 then left(v_desc, 57) || '...'
     else v_desc end;
 
   perform set_config('crm.keep_unassigned', 'on', true);
-  insert into public.deals (name, contact_ids, stage, description, source, received_at, first_response_due_at, sales_id, index, partner_id, intake_key, utm, office_id)
+  insert into public.deals (id, name, contact_ids, stage, description, source, received_at, first_response_due_at, sales_id, index, partner_id, intake_key, utm, office_id)
   values (
+    v_number,
     v_title,
     array[v_contact_id],
     'opportunity',
@@ -2297,8 +2302,8 @@ begin
     ) order by s.first_name, s.last_name, s.id)
     from public.sales s
     where not s.disabled and exists (select 1 from public.staff_roles r where r.sales_id = s.id)
-      -- a person of one office sees the colleagues of the office and the people who work for every office
-      and (s.office_id is null or private.can_access_office(s.office_id))
+      -- a person of one office sees the colleagues of the office only; the people who work for every office see all
+      and (private.office_scope() = 0 or s.office_id = private.office_scope())
   ), '[]'::jsonb);
 end;
 $$;

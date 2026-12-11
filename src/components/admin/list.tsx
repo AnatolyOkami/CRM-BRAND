@@ -107,6 +107,7 @@ export const ListView = <RecordType extends RaRecord = RaRecord>(
     title,
     children,
     actions,
+    inlineToolbar,
   } = props;
   const translate = useTranslate();
   const resource = useResourceContext();
@@ -142,19 +143,31 @@ export const ListView = <RecordType extends RaRecord = RaRecord>(
       )}
 
       <FilterContext.Provider value={filters}>
-        <div className="flex justify-between items-start flex-wrap gap-2 my-2">
-          <h2 className="text-2xl font-bold tracking-tight mb-2">
-            {finalTitle}
-          </h2>
-          {actions ?? (
-            <div className="flex items-center gap-2">
-              {filters && filters.length > 0 ? <FilterButton /> : null}
-              {hasCreate ? <CreateButton /> : null}
-              {<ExportButton />}
+        {inlineToolbar ? (
+          // The filters and the buttons share one row, aligned at the bottom, and wrap on a narrow screen
+          <div className="my-2 flex flex-wrap items-end justify-between gap-x-2 gap-y-2">
+            <div className="min-w-0 [&_[data-source=q]]:w-48">
+              <FilterForm />
             </div>
-          )}
-        </div>
-        <FilterForm />
+            {actions ?? null}
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-between items-start flex-wrap gap-2 my-2">
+              <h2 className="text-2xl font-bold tracking-tight mb-2">
+                {finalTitle}
+              </h2>
+              {actions ?? (
+                <div className="flex items-center gap-2">
+                  {filters && filters.length > 0 ? <FilterButton /> : null}
+                  {hasCreate ? <CreateButton /> : null}
+                  {<ExportButton />}
+                </div>
+              )}
+            </div>
+            <FilterForm />
+          </>
+        )}
 
         <div className={cn("my-2", props.className)}>{children}</div>
         {pagination}
@@ -206,6 +219,8 @@ export interface ListViewProps<RecordType extends RaRecord = RaRecord> {
   disableBreadcrumb?: boolean;
   render?: (props: ListControllerResult<RecordType, Error>) => ReactNode;
   actions?: ReactElement | false;
+  /** Puts the filters and the action buttons in one row, without the title */
+  inlineToolbar?: boolean;
   filters?: ReactNode[];
   pagination?: ReactNode;
   title?: ReactNode | string | false;

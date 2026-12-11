@@ -1,3 +1,4 @@
+import { canExportData } from "../providers/commons/canAccess";
 import jsonExport from "jsonexport/dist";
 import { useEffect } from "react";
 import {
@@ -77,23 +78,29 @@ const ContactListLayoutDesktop = () => {
   );
 };
 
-const ContactBulkActionButtons = () => (
-  <>
-    <SelectAllButton />
-    <BulkTagButton />
-    <BulkExportButton />
-    <BulkDeleteButton />
-  </>
-);
+const ContactBulkActionButtons = () => {
+  const { identity } = useGetIdentity();
+  return (
+    <>
+      <SelectAllButton />
+      <BulkTagButton />
+      {canExportData(identity) && <BulkExportButton />}
+      <BulkDeleteButton />
+    </>
+  );
+};
 
-const ContactListActions = () => (
-  <TopToolbar>
-    <SortButton fields={["first_name", "last_name", "last_seen"]} />
-    <DataImportButton resource="contacts" />
-    <ExportButton exporter={exporter} />
-    <CreateButton />
-  </TopToolbar>
-);
+const ContactListActions = () => {
+  const { identity } = useGetIdentity();
+  return (
+    <TopToolbar>
+      <SortButton fields={["first_name", "last_name", "last_seen"]} />
+      <DataImportButton resource="contacts" />
+      {canExportData(identity) && <ExportButton exporter={exporter} />}
+      <CreateButton />
+    </TopToolbar>
+  );
+};
 
 export const ContactListMobile = () => {
   const { identity } = useGetIdentity();

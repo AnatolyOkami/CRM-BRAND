@@ -12,7 +12,9 @@ export const OfficeSelect = ({
   onChange,
   emptyLabel,
   className,
+  "aria-label": ariaLabel,
 }: {
+  "aria-label"?: string;
   id?: string;
   value: number | string | null;
   onChange: (officeId: number | null) => void;
@@ -24,6 +26,7 @@ export const OfficeSelect = ({
   return (
     <select
       id={id}
+      aria-label={ariaLabel}
       className={className ?? selectClass}
       value={value == null ? "" : String(value)}
       onChange={(event) =>

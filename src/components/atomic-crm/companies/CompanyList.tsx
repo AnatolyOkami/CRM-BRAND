@@ -1,3 +1,4 @@
+import { canExportData } from "../providers/commons/canAccess";
 import { useGetIdentity, useListContext, useTranslate } from "ra-core";
 import { CreateButton } from "@/components/admin/create-button";
 import { ExportButton } from "@/components/admin/export-button";
@@ -46,11 +47,12 @@ const CompanyListLayout = () => {
 
 const CompanyListActions = () => {
   const translate = useTranslate();
+  const { identity } = useGetIdentity();
   return (
     <TopToolbar>
       <SortButton fields={["name", "created_at", "nb_contacts"]} />
       <DataImportButton resource="companies" />
-      <ExportButton />
+      {canExportData(identity) && <ExportButton />}
       <CreateButton
         label={translate("resources.companies.action.new", {
           _: "New Company",

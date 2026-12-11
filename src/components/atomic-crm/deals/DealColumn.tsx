@@ -127,7 +127,7 @@ export const DealColumn = ({
   const totalAmount = deals.reduce((sum, deal) => sum + (deal.amount ?? 0), 0);
 
   return (
-    <div className="flex w-72 shrink-0 flex-col pb-8">
+    <div data-board-stage={stage} className="flex w-72 shrink-0 flex-col pb-8">
       <div className="flex flex-col items-center">
         <h3 className="text-base font-medium">
           {label}

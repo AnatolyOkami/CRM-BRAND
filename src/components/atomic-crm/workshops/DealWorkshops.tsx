@@ -103,16 +103,15 @@ const ShopBlock = ({
       data-direction={shop.groupId}
       className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-[var(--dir-ink)]">
-          {translate(shop.labelKey)}
-        </h4>
-        <Badge variant="outline" className="bg-background/70">
-          {tasks.length === 0
-            ? translate("crm.workshops.not_sent")
-            : translate("crm.workshops.tasks_count", { count: tasks.length })}
-        </Badge>
-      </div>
+      <h4 className="text-sm font-semibold text-[var(--dir-ink)]">
+        {translate(shop.labelKey)}
+      </h4>
+      {/* The state is always on its own line under the name, at the left, in every block */}
+      <Badge variant="outline" className="self-start bg-background/70">
+        {tasks.length === 0
+          ? translate("crm.workshops.not_sent")
+          : translate("crm.workshops.tasks_count", { count: tasks.length })}
+      </Badge>
 
       {tasks.map((task) => (
         <div

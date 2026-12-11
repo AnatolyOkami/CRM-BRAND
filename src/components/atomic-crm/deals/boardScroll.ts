@@ -79,3 +79,41 @@ export const isInteractiveTarget = (target: Element | null): boolean =>
   target?.closest(
     "[data-rfd-draggable-id], button, a, input, textarea, select, label, [role='menuitem'], [role='dialog']",
   ) != null;
+
+/** The position of the vertical scroll while the mouse is dragged by the empty area of the board. */
+export const dragToScrollTop = (
+  state: { scrollHeight: number; clientHeight: number },
+  startScrollTop: number,
+  startY: number,
+  currentY: number,
+): number =>
+  Math.min(
+    Math.max(0, state.scrollHeight - state.clientHeight),
+    Math.max(0, startScrollTop - (currentY - startY)),
+  );
+
+/** The element that scrolls the page vertically: the closest scrollable parent, else the page itself. */
+export const scrollParentOf = (el: Element | null): Element => {
+  for (let node = el?.parentElement; node; node = node.parentElement) {
+    if (
+      /(auto|scroll)/.test(getComputedStyle(node).overflowY) &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      return node;
+    }
+  }
+  return document.scrollingElement ?? document.documentElement;
+};
+
+/** Moves the board sideways so that the element found by the selector (a column or a group) is at its left edge. */
+export const scrollBoardTo = (selector: string): void => {
+  const content = document.querySelector<HTMLElement>("[data-board-content]");
+  const target = content?.querySelector<HTMLElement>(selector);
+  if (!content || !target) return;
+  const left =
+    target.getBoundingClientRect().left -
+    content.getBoundingClientRect().left +
+    content.scrollLeft -
+    8;
+  content.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+};

@@ -1145,6 +1145,12 @@ export const englishCrmMessages = {
       total: "Total",
       help: "A person of an office sees only the deals, customers and tasks of that office. The workshops, the installers, the owner and the administrator work with every office.",
     },
+    inline: {
+      click_to_edit: "Click to edit",
+      saved: "Saved",
+      invalid: "Enter a valid value",
+      error: "Could not save, try again",
+    },
     lead_form: {
       title: "New request",
       intro: "Fill in the form: the request goes straight into the CRM.",
@@ -1156,11 +1162,12 @@ export const englishCrmMessages = {
       description: "Comment",
       description_placeholder: "What the customer needs, where it came from",
       files: "Files (optional)",
-      files_hint: "A photo or a layout: up to 5 files, 10 MB each.",
+      files_hint:
+        "A photo, a layout or a document: up to 10 files, 20 MB each.",
       file_remove: "Remove",
-      too_many_files: "No more than 5 files",
-      file_type: "Pictures (JPG, PNG, WEBP, GIF, HEIC) and PDF are accepted",
-      file_too_large: "A file is larger than 10 MB",
+      too_many_files: "No more than 10 files",
+      file_too_large:
+        "A file or all the files together are too large (20 MB each)",
       send: "Send",
       thanks: "Done! The request is sent.",
       error: "The request was not sent. Check the connection and try again.",

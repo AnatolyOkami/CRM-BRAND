@@ -8,27 +8,19 @@ const UTM_KEYS = [
   "utm_content",
 ] as const;
 
-export const MAX_LEAD_FILES = 5;
-export const MAX_LEAD_FILE_BYTES = 10 * 1024 * 1024;
-export const LEAD_FILE_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/heic",
-  "image/heif",
-  "application/pdf",
-];
+export const MAX_LEAD_FILES = 10;
+export const MAX_LEAD_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_LEAD_TOTAL_BYTES = 60 * 1024 * 1024;
 
-/** The files of the form are optional; the server checks the same limits again. Returns the message key or null. */
+/** The files of the form are optional and may be of any kind; the server checks the same limits again. Returns the message key or null. */
 export const validateLeadFiles = (
-  files: Array<Pick<File, "type" | "size">>,
+  files: Array<Pick<File, "size">>,
 ): string | null => {
   if (files.length > MAX_LEAD_FILES) return "crm.lead_form.too_many_files";
-  if (files.some((file) => !LEAD_FILE_TYPES.includes(file.type))) {
-    return "crm.lead_form.file_type";
-  }
-  if (files.some((file) => file.size > MAX_LEAD_FILE_BYTES)) {
+  if (
+    files.some((file) => file.size > MAX_LEAD_FILE_BYTES) ||
+    files.reduce((sum, file) => sum + file.size, 0) > MAX_LEAD_TOTAL_BYTES
+  ) {
     return "crm.lead_form.file_too_large";
   }
   return null;

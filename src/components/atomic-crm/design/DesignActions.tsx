@@ -13,12 +13,7 @@ import {
 import type { CrmDataProvider } from "../providers/types";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Deal } from "../types";
-import {
-  dealNeedsInstall,
-  getDesignSteps,
-  getMoveTargets,
-  isDesignStage,
-} from "./designFlow";
+import { dealNeedsInstall, getDesignSteps, isDesignStage } from "./designFlow";
 import { InstallInfoDialog } from "./InstallInfoDialog";
 
 /**
@@ -44,11 +39,7 @@ export const DesignActions = ({
   const [reminder, setReminder] = useState<Deal | null>(null);
   const steps = getDesignSteps(deal.stage, { canSell, canDesign });
   const inDesign = isDesignStage(deal.stage);
-  const targets = getMoveTargets(deal.stage, { canSell, canDesign });
-  if (
-    deal.archived_at ||
-    (!inDesign && steps.length === 0 && targets.length === 0)
-  ) {
+  if (deal.archived_at || (!inDesign && steps.length === 0)) {
     return null;
   }
 
@@ -112,31 +103,6 @@ export const DesignActions = ({
         <p className="text-xs text-muted-foreground">
           {translate("crm.design.no_steps")}
         </p>
-      )}
-      {targets.length > 0 && (
-        <label className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">
-            {translate("crm.design.move_to")}
-          </span>
-          <select
-            aria-label={translate("crm.design.move_to")}
-            value=""
-            disabled={busy}
-            onChange={(event) => {
-              if (event.target.value) void go(event.target.value);
-            }}
-            className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
-          >
-            <option value="" disabled>
-              {translate("crm.design.choose_stage")}
-            </option>
-            {targets.map((target) => (
-              <option key={target} value={target}>
-                {findDealLabel(dealStages, target) ?? target}
-              </option>
-            ))}
-          </select>
-        </label>
       )}
       <InstallInfoDialog
         deal={reminder}

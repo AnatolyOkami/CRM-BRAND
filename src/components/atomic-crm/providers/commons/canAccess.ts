@@ -79,6 +79,19 @@ export const canSeeInstallation = (roles?: WorkingRole[]) =>
 export const isSalesHead = (roles?: WorkingRole[]) =>
   roles != null && holds(roles, "office_head");
 
+/**
+ * Exporting all clients, contacts or deals out of the CRM: only the owner and the administrator may do it.
+ * Without tracked roles (the demo) everybody may.
+ */
+export const canExportData = (identity?: {
+  roles?: WorkingRole[];
+  administrator?: boolean;
+  [key: string]: unknown;
+}) =>
+  identity?.roles == null ||
+  identity.roles.includes("owner") ||
+  identity.administrator === true;
+
 export const canAccess = <
   RecordType extends Record<string, any> = Record<string, any>,
 >(

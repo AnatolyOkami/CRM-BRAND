@@ -5,7 +5,6 @@ import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import {
   attachmentUrl,
   checkFiles,
-  extensionOfType,
   fileTitle,
   isSiteFormCheck,
   isValidKey,
@@ -15,6 +14,7 @@ import {
   parseIntakeBody,
   parseUtmField,
   publicApiUrl,
+  storedFile,
   siteSubmissionKey,
   statusOfIntakeError,
 } from "./intake.ts";
@@ -27,7 +27,7 @@ const json = (body: Record<string, unknown>) =>
 const ATTACHMENTS_BUCKET =
   Deno.env.get("VITE_ATTACHMENTS_BUCKET") || "attachments";
 // A multipart body is read into memory: refuse the obviously oversized ones before reading
-const MAX_BODY_BYTES = 60 * 1024 * 1024;
+const MAX_BODY_BYTES = 64 * 1024 * 1024;
 
 const sha256Hex = async (value: string): Promise<string> => {
   const digest = await crypto.subtle.digest(
@@ -235,10 +235,14 @@ async function addFilesNote(dealId: number, files: File[]): Promise<boolean> {
   });
   const attachments = [];
   for (const file of files) {
-    const path = `${crypto.randomUUID()}.${extensionOfType(file.type)}`;
+    const stored = storedFile(file);
+    const path = `${crypto.randomUUID()}.${stored.extension}`;
     const { error } = await supabaseAdmin.storage
       .from(ATTACHMENTS_BUCKET)
-      .upload(path, file, { contentType: file.type });
+      // the bytes, not the File: the storage takes the type of a File itself and ignores the option
+      .upload(path, await file.arrayBuffer(), {
+        contentType: stored.contentType,
+      });
     if (error) {
       console.error("lead_intake: file upload failed", error);
       return false;
@@ -247,7 +251,7 @@ async function addFilesNote(dealId: number, files: File[]): Promise<boolean> {
       src: attachmentUrl(apiUrl, ATTACHMENTS_BUCKET, path),
       title: fileTitle(file.name),
       path,
-      type: file.type,
+      type: file.type || stored.contentType,
     });
   }
   const { error } = await supabaseAdmin.from("deal_notes").insert({

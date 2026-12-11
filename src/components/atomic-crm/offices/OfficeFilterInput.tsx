@@ -1,7 +1,5 @@
 import { useListFilterContext, useTranslate } from "ra-core";
 
-import { Label } from "@/components/ui/label";
-
 import { OfficeSelect } from "./OfficeSelect";
 import { useNeedsOffice } from "./useNeedsOffice";
 
@@ -20,10 +18,10 @@ export const OfficeFilterInput = (_: { alwaysOn: boolean; source: string }) => {
     setFilters(next, displayedFilters);
   };
   return (
-    <div className="mt-auto flex flex-col gap-1 pb-2.25">
-      <Label htmlFor="office-filter">{translate("crm.offices.label")}</Label>
+    <div className="mt-auto flex flex-col">
       <OfficeSelect
         id="office-filter"
+        aria-label={translate("crm.offices.label")}
         value={value}
         onChange={onChange}
         emptyLabel={translate("crm.offices.all")}

@@ -91,6 +91,29 @@ describe("intake_lead", () => {
     );
   });
 
+  it("numbers a request that came without a name and keeps its phone", async () => {
+    const partner = await createPartner("Без имени");
+    const res = await intake(partner.code, {
+      p_name: "  ",
+      p_description: null,
+      p_contact: "+7 900 000-11-22",
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const dealId = res.body.deal_id;
+    const deal = (await rest(SECRET, "GET", `/rest/v1/deals?id=eq.${dealId}`))
+      .body[0];
+    assert.equal(deal.name, `Заявка №${dealId}`);
+    const contact = (
+      await rest(
+        SECRET,
+        "GET",
+        `/rest/v1/contacts?id=eq.${deal.contact_ids[0]}`,
+      )
+    ).body[0];
+    assert.equal(contact.first_name, `Заявка №${dealId}`);
+    assert.equal(contact.phone_jsonb[0].number, "+7 900 000-11-22");
+  });
+
   it("creates one deal for a repeated and for a concurrent submission with the same id", async () => {
     const partner = await createPartner("Повтор");
     const args = {
