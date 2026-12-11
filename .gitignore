@@ -61,3 +61,8 @@ node_modules/
  
 # Vitest browser mode failure screenshots
 .vitest/
+
+# Server-only files: secrets and backups of settings
+/deploy/web.env
+/deploy/*.bak-*
+/deploy/Caddyfile.bak-*
