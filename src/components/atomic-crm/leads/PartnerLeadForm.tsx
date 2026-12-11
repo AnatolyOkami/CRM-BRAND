@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { newRequestKey } from "../providers/commons/dealCommands";
 import {
+  formatPhoneInput,
   readUtm,
   submitLead,
   validateLeadFiles,
@@ -45,6 +46,7 @@ export const PartnerLeadForm = () => {
     name: "",
     contact: "",
     description: "",
+    email: "",
   });
   const [files, setFiles] = useState<File[]>([]);
   const [robotField, setRobotField] = useState("");
@@ -121,16 +123,42 @@ export const PartnerLeadForm = () => {
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
-                  maxLength={200}
+                  maxLength={30}
+                  required
                   placeholder={translate("crm.lead_form.contact_placeholder")}
                   aria-invalid={touched && errors.contact != null}
                   onChange={(e) =>
-                    setValues({ ...values, contact: e.target.value })
+                    setValues({
+                      ...values,
+                      contact: formatPhoneInput(e.target.value),
+                    })
                   }
                 />
                 {touched && errors.contact && (
                   <p className="text-sm text-destructive">
                     {translate(errors.contact)}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="lead-email">
+                  {translate("crm.lead_form.email")}
+                </Label>
+                <Input
+                  id="lead-email"
+                  value={values.email}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  maxLength={120}
+                  aria-invalid={touched && errors.email != null}
+                  onChange={(e) =>
+                    setValues({ ...values, email: e.target.value })
+                  }
+                />
+                {touched && errors.email && (
+                  <p className="text-sm text-destructive">
+                    {translate(errors.email)}
                   </p>
                 )}
               </div>
