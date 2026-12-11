@@ -1670,6 +1670,8 @@ declare
   v_email jsonb := '[]'::jsonb;
   v_phone jsonb := '[]'::jsonb;
   v_other text;
+  v_run text;
+  v_digits text;
   v_title text;
   v_k text;
   v_number bigint;
@@ -1710,10 +1712,28 @@ begin
 
   if v_contact ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
     v_email := jsonb_build_array(jsonb_build_object('email', lower(v_contact), 'type', 'Work'));
-  elsif v_contact ~ '^[0-9+()[:space:].-]{6,}$' then
-    v_phone := jsonb_build_array(jsonb_build_object('number', v_contact, 'type', 'Work'));
   else
-    v_other := v_contact;
+    -- the first run of digits in the text is the phone, even when a word stands around it ("+7 900 123-45-67, Anna")
+    v_run := case when v_contact ~ '@' then null else substring(v_contact from '\+?[0-9][0-9 ()[:space:].-]{5,}[0-9]') end;
+    v_digits := regexp_replace(coalesce(v_run, ''), '[^0-9]', '', 'g');
+    if v_run is not null and length(v_digits) between 7 and 15 then
+      -- a Russian number is written the same way whatever the person typed: 8900..., 7900..., 900...
+      if length(v_digits) = 10 and left(v_digits, 1) = '9' then
+        v_digits := '7' || v_digits;
+      elsif length(v_digits) = 11 and left(v_digits, 1) = '8' then
+        v_digits := '7' || substr(v_digits, 2);
+      end if;
+      if length(v_digits) = 11 and left(v_digits, 1) = '7' then
+        v_run := '+7 ' || substr(v_digits, 2, 3) || ' ' || substr(v_digits, 5, 3) || '-' || substr(v_digits, 8, 2) || '-' || substr(v_digits, 10, 2);
+      end if;
+      v_phone := jsonb_build_array(jsonb_build_object('number', v_run, 'type', 'Work'));
+      -- the rest of the text (a word, a name, a time to call) is kept as a note of the contact
+      if regexp_replace(v_contact, '[0-9+()[:space:].-]', '', 'g') <> '' then
+        v_other := v_contact;
+      end if;
+    else
+      v_other := v_contact;
+    end if;
   end if;
 
   -- the number of the deal is known before it is created: a request without a name is called by it

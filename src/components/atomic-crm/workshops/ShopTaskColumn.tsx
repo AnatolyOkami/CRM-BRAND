@@ -14,6 +14,7 @@ import type {
   ProductionStage,
 } from "../types";
 import { useGetSalesName } from "../sales/useGetSalesName";
+import { BoardColumnHeader } from "../deals/BoardColumnHeader";
 import { shopDroppableId, taskTone } from "./shops";
 
 const PAGE_SIZE = 25;
@@ -62,15 +63,7 @@ export const ShopTaskColumn = ({
 
   return (
     <div className="flex w-72 shrink-0 flex-col pb-8">
-      <div className="flex flex-col items-center">
-        <h3 className="text-base font-medium">
-          {label}
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {total ?? orders.length}
-          </span>
-        </h3>
-        <p className="text-sm text-muted-foreground"> </p>
-      </div>
+      <BoardColumnHeader label={label} count={total ?? orders.length} />
       <Droppable droppableId={droppableId}>
         {(provided, snapshot) => (
           <div

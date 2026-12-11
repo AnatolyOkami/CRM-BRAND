@@ -769,7 +769,7 @@ export const russianCrmMessages = {
         wide_format: "Широкоформатная печать",
         signs: "Вывески",
         installation: "Монтаж",
-        completion: "Завершение",
+        completion: "Завершённые",
       },
       columns: {
         in_progress: "В работе",

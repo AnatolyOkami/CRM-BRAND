@@ -30,6 +30,7 @@ import { canMoveShopTask, parseShopDroppableId } from "../workshops/shops";
 import { getNeighborId } from "./boardUtils";
 import { BoardScroller } from "./BoardScroller";
 import { getVisibleGroups, type BoardGroup } from "./boardLayout";
+import { BoardColumnHeader } from "./BoardColumnHeader";
 import { DealColumn } from "./DealColumn";
 import { findDealLabel } from "./dealUtils";
 import { useDealBoardCommands } from "./useDealBoardCommands";
@@ -258,15 +259,7 @@ export const DealListContent = () => {
 /** A column of the cards of a workshop or of the installation: they come with the next stages of the work. */
 const CardColumn = ({ label }: { label: string }) => (
   <div className="flex w-72 shrink-0 flex-col pb-8">
-    <div className="flex flex-col items-center">
-      <h3 className="text-base font-medium">
-        {label}
-        <span className="ml-2 text-sm font-normal text-muted-foreground">
-          0
-        </span>
-      </h3>
-      <p className="text-sm text-muted-foreground"> </p>
-    </div>
+    <BoardColumnHeader label={label} count={0} />
     <div className="mt-2 min-h-24 rounded-2xl border border-dashed" />
   </div>
 );

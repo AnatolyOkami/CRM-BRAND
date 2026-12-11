@@ -2,6 +2,7 @@ import { Draggable, Droppable } from "@hello-pangea/dnd";
 import { useTranslate } from "ra-core";
 
 import type { InstallJob, InstallStatus } from "../types";
+import { BoardColumnHeader } from "../deals/BoardColumnHeader";
 import { InstallJobCard } from "./InstallJobCard";
 import type { InstallActions } from "./useInstallActions";
 import { installDroppableId } from "./installJobs";
@@ -38,15 +39,7 @@ export const InstallColumn = ({
   const translate = useTranslate();
   return (
     <div className={`flex flex-col pb-8 ${className}`}>
-      <div className="flex flex-col items-center">
-        <h3 className="text-base font-medium">
-          {label}
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {jobs.length}
-          </span>
-        </h3>
-        <p className="text-sm text-muted-foreground"> </p>
-      </div>
+      <BoardColumnHeader label={label} count={jobs.length} />
       <Droppable droppableId={installDroppableId(status)}>
         {(provided, snapshot) => (
           <div
