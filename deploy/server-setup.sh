@@ -59,6 +59,12 @@ else
   (cd "$CRM_DIR" && node scripts/configureSupabaseEnv.ts \
     --example "$SUPABASE_DIR/.env.example" --out "$SUPABASE_DIR/.env" \
     --web-domain "$WEB_DOMAIN" --api-domain "$API_DOMAIN")
+  # COMPOSE_FILE in the .env names the files to read: the override (closed ports) must be named there too
+  if grep -qE '^COMPOSE_FILE=' "$SUPABASE_DIR/.env"; then
+    sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml#' "$SUPABASE_DIR/.env"
+  else
+    echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml' >> "$SUPABASE_DIR/.env"
+  fi
 fi
 
 if [ ! -f "$CRM_DIR/deploy/web.env" ]; then
