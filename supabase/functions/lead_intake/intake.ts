@@ -352,6 +352,23 @@ export function checkFiles(files: FileInfo[]): FilesCheck {
   return { ok: true };
 }
 
+/**
+ * The text fields and the files of a multipart request. The public form names its files "files"; a site form
+ * (WordPress, a form builder) may name them as it likes, so every non-empty file of the request is a file of the lead.
+ */
+export function splitFormData(form: FormData): {
+  fields: Record<string, unknown>;
+  files: File[];
+} {
+  const fields: Record<string, unknown> = {};
+  const files: File[] = [];
+  for (const [name, value] of form.entries()) {
+    if (typeof value === "string") fields[name] = value;
+    else if (value.size > 0) files.push(value);
+  }
+  return { fields, files };
+}
+
 /** The name and the type under which a file is stored; the name is random, the extension is the one of the file when it is harmless. */
 export function storedFile(file: Pick<FileInfo, "name" | "type">): {
   extension: string;

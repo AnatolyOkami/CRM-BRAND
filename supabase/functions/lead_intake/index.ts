@@ -16,6 +16,7 @@ import {
   publicApiUrl,
   storedFile,
   siteSubmissionKey,
+  splitFormData,
   statusOfIntakeError,
 } from "./intake.ts";
 
@@ -74,13 +75,10 @@ async function handle(req: Request): Promise<Response> {
   if (isMultipart) {
     try {
       const form = await req.formData();
-      const textFields: Record<string, unknown> = {};
-      for (const [name, value] of form.entries()) {
-        if (typeof value === "string") textFields[name] = value;
-        else if (name === "files" && value.size > 0) files.push(value);
-      }
-      textFields.utm = parseUtmField(textFields.utm);
-      payload = textFields;
+      const split = splitFormData(form);
+      files.push(...split.files);
+      split.fields.utm = parseUtmField(split.fields.utm);
+      payload = split.fields;
     } catch {
       return createErrorResponse(400, "invalid_body");
     }
