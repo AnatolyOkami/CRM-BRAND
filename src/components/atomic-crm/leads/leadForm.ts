@@ -28,9 +28,45 @@ export const validateLeadFiles = (
 
 export interface LeadFormValues {
   name: string;
+  /** The phone number of the customer: the one required field */
   contact: string;
   description: string;
+  /** Optional: the server keeps it as a line of the description */
+  email?: string;
 }
+
+const MAX_PHONE_DIGITS = 15;
+
+/**
+ * Writes a phone number as it is typed: a Russian number (8..., 7..., 9...) becomes "+7 (900) 123-45-67" step by step,
+ * a number that starts with another country code after "+" keeps its digits behind the plus. Anything else typed is dropped.
+ */
+export const formatPhoneInput = (value: string): string => {
+  const digits = value.replace(/\D/g, "");
+  if (digits === "") return "";
+  if (value.trim().startsWith("+") && digits[0] !== "7") {
+    return `+${digits.slice(0, MAX_PHONE_DIGITS)}`;
+  }
+  let national = digits;
+  if (national[0] === "8" || national[0] === "7") national = national.slice(1);
+  national = national.slice(0, 10);
+  let out = "+7";
+  if (national.length > 0) out += ` (${national.slice(0, 3)}`;
+  if (national.length >= 3) out += ")";
+  if (national.length > 3) out += ` ${national.slice(3, 6)}`;
+  if (national.length > 6) out += `-${national.slice(6, 8)}`;
+  if (national.length > 8) out += `-${national.slice(8, 10)}`;
+  return out;
+};
+
+/** A phone number has 10 to 15 digits (a Russian one is complete with 11: +7 and ten more). */
+export const isCompletePhone = (value: string): boolean => {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > MAX_PHONE_DIGITS) return false;
+  return /^[78]/.test(digits) ? digits.length === 11 : true;
+};
+
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
  * Validation of the short form. The server validates the same rules again: this only gives the
@@ -40,13 +76,19 @@ export const validateLeadForm = (
   values: LeadFormValues,
 ): Record<string, string> => {
   const errors: Record<string, string> = {};
-  if (!values.contact.trim()) errors.contact = "crm.lead_form.contact_required";
-  else if (values.contact.trim().length > 200) {
-    errors.contact = "crm.lead_form.too_long";
+  const contact = values.contact.trim();
+  if (!contact) errors.contact = "crm.lead_form.contact_required";
+  else if (contact.length > 200) errors.contact = "crm.lead_form.too_long";
+  else if (!isCompletePhone(contact)) {
+    errors.contact = "crm.lead_form.phone_invalid";
   }
   if (values.name.trim().length > 120) errors.name = "crm.lead_form.too_long";
   if (values.description.trim().length > 4000) {
     errors.description = "crm.lead_form.too_long";
+  }
+  const email = (values.email ?? "").trim();
+  if (email && !EMAIL_PATTERN.test(email)) {
+    errors.email = "crm.lead_form.email_invalid";
   }
   return errors;
 };
@@ -95,7 +137,12 @@ export const submitLead = async (
       submission_id: payload.submissionId,
       name: payload.name.trim(),
       contact: payload.contact.trim(),
-      description: payload.description.trim(),
+      description: [
+        payload.description.trim(),
+        payload.email?.trim() ? `E-mail: ${payload.email.trim()}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
       website: payload.website ?? "",
     };
     const apikey: Record<string, string> = config.supabasePublishableKey

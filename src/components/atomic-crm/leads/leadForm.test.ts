@@ -6,6 +6,7 @@ import {
   submitLead,
   validateLeadFiles,
   validateLeadForm,
+  formatPhoneInput,
 } from "./leadForm";
 
 vi.mock("../root/config", () => ({
@@ -24,19 +25,43 @@ const payload = {
 };
 
 describe("validateLeadForm", () => {
-  it("needs a contact and nothing else", () => {
+  it("needs a complete phone number and nothing else", () => {
     expect(
       validateLeadForm({ name: "", contact: "  ", description: "" }),
     ).toEqual({ contact: "crm.lead_form.contact_required" });
     expect(
+      validateLeadForm({ name: "", contact: "+7 (900) 12", description: "" }),
+    ).toEqual({ contact: "crm.lead_form.phone_invalid" });
+    expect(
       validateLeadForm({ name: "", contact: "a@b.ru", description: "" }),
+    ).toEqual({ contact: "crm.lead_form.phone_invalid" });
+    expect(
+      validateLeadForm({
+        name: "",
+        contact: "+7 (900) 123-45-67",
+        description: "",
+      }),
     ).toEqual({});
+  });
+
+  it("accepts a foreign number and refuses a wrong e-mail", () => {
+    expect(
+      validateLeadForm({ name: "", contact: "+380441234567", description: "" }),
+    ).toEqual({});
+    expect(
+      validateLeadForm({
+        name: "",
+        contact: "+7 (900) 123-45-67",
+        description: "",
+        email: "not-an-email",
+      }),
+    ).toEqual({ email: "crm.lead_form.email_invalid" });
   });
 
   it("refuses text that the server would refuse", () => {
     const errors = validateLeadForm({
       name: "x".repeat(121),
-      contact: "y".repeat(201),
+      contact: "9".repeat(201),
       description: "z".repeat(4001),
     });
 
@@ -45,6 +70,20 @@ describe("validateLeadForm", () => {
       "description",
       "name",
     ]);
+  });
+});
+
+describe("formatPhoneInput", () => {
+  it.each([
+    ["8", "+7"],
+    ["89001234567", "+7 (900) 123-45-67"],
+    ["9001234567", "+7 (900) 123-45-67"],
+    ["+7 900 123 45 67 999", "+7 (900) 123-45-67"],
+    ["+7 (90", "+7 (90"],
+    ["+380441234567", "+380441234567"],
+    ["abc", ""],
+  ])("writes %s as %s", (typed, written) => {
+    expect(formatPhoneInput(typed)).toBe(written);
   });
 });
 
@@ -122,6 +161,22 @@ describe("submitLead", () => {
     expect(form.get("contact")).toBe("+7 900 123-45-67");
     expect(form.get("utm")).toBe('{"utm_source":"avito"}');
     expect((form.getAll("files")[0] as File).name).toBe("place.png");
+  });
+
+  it("adds the e-mail to the comment of the lead", async () => {
+    const fetcher = vi.fn(
+      async () => new Response(JSON.stringify({ ok: true, duplicate: false })),
+    );
+
+    await submitLead(
+      { ...payload, email: " olga@example.com " },
+      fetcher as unknown as typeof fetch,
+    );
+
+    const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).description).toBe(
+      "Баннер\nE-mail: olga@example.com",
+    );
   });
 
   it("sends the trimmed lead with the submission id and the key of the project", async () => {
