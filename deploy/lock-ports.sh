@@ -24,9 +24,26 @@ if [ -f "$target" ] && ! cmp -s deploy/docker-compose.override.yml "$target"; th
 fi
 cp deploy/docker-compose.override.yml "$target"
 
+cp "$SUPABASE_DIR/.env" "$SUPABASE_DIR/.env.bak-$stamp"
+chmod 600 "$SUPABASE_DIR/.env.bak-$stamp"
+
+# The .env of Supabase names the compose files to read (COMPOSE_FILE=docker-compose.yml): then the override file is
+# ignored, so it has to be named there too
+current="$(grep -E '^COMPOSE_FILE=' "$SUPABASE_DIR/.env" | tail -1 | cut -d= -f2- || true)"
+case ":${current:-docker-compose.yml}:" in
+  *:docker-compose.override.yml:*) ;;
+  *)
+    new="${current:-docker-compose.yml}:docker-compose.override.yml"
+    if grep -qE '^COMPOSE_FILE=' "$SUPABASE_DIR/.env"; then
+      sed -i "s#^COMPOSE_FILE=.*#COMPOSE_FILE=$new#" "$SUPABASE_DIR/.env"
+    else
+      echo "COMPOSE_FILE=$new" >> "$SUPABASE_DIR/.env"
+    fi
+    echo "The override file is added to COMPOSE_FILE in $SUPABASE_DIR/.env"
+    ;;
+esac
+
 if [ "${1:-}" = "--disable-signup" ]; then
-  cp "$SUPABASE_DIR/.env" "$SUPABASE_DIR/.env.bak-$stamp"
-  chmod 600 "$SUPABASE_DIR/.env.bak-$stamp"
   if grep -q '^DISABLE_SIGNUP=' "$SUPABASE_DIR/.env"; then
     sed -i 's#^DISABLE_SIGNUP=.*#DISABLE_SIGNUP=true#' "$SUPABASE_DIR/.env"
   else
