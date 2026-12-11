@@ -1,20 +1,38 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  useDataProvider,
   useGetList,
   useGetOne,
   useLocaleState,
+  useNotify,
   useTranslate,
   type Identifier,
 } from "ra-core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { formatRub, getBalanceView } from "../analytics/financeUtils";
 import { useGetSalesName } from "../sales/useGetSalesName";
-import type { DealFinanceRow, DealPayment } from "../types";
+import {
+  DealCommandError,
+  newRequestKey,
+} from "../providers/commons/dealCommands";
+import type { CrmDataProvider } from "../providers/types";
+import type { Deal, DealFinanceRow, DealPayment } from "../types";
+import { describeCommandError } from "./boardUtils";
+import { InlineDealField } from "./InlineDealField";
+import { toLocalInputValue } from "./manualDeal";
+import { parseInlineValue } from "./inlineValue";
 import { PaymentDialog, type PaymentKind } from "./PaymentDialog";
 
 /** Money of the deal: amount, paid, balance and the history of payments and refunds. */
-export const DealPayments = ({ dealId }: { dealId: Identifier }) => {
+export const DealPayments = ({
+  dealId,
+  deal,
+}: {
+  dealId: Identifier;
+  deal: Deal;
+}) => {
   const translate = useTranslate();
   const [kind, setKind] = useState<PaymentKind | null>(null);
   const { data: finance } = useGetOne<DealFinanceRow>("deals_finance", {
@@ -52,18 +70,22 @@ export const DealPayments = ({ dealId }: { dealId: Identifier }) => {
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Fact
+        {/* A click on the amount of the deal or on the paid sum lets the manager type it where it is shown */}
+        <InlineDealField
+          deal={deal}
+          field="amount"
+          kind="number"
           label={translate("crm.payments.deal_amount")}
-          value={
-            finance.amount == null
-              ? translate("crm.payments.unknown_amount")
-              : formatRub(finance.amount)
+          canEdit={!deal.archived_at}
+          display={
+            <span className="underline decoration-dotted underline-offset-4">
+              {finance.amount == null
+                ? translate("crm.payments.unknown_amount")
+                : formatRub(finance.amount)}
+            </span>
           }
         />
-        <Fact
-          label={translate("crm.payments.paid")}
-          value={formatRub(finance.paid)}
-        />
+        <PaidField dealId={dealId} paid={finance.paid} />
         <Fact
           label={translate("crm.payments.balance")}
           value={
@@ -132,3 +154,96 @@ const Fact = ({ label, value }: { label: string; value: string }) => (
     <span className="text-sm">{value}</span>
   </div>
 );
+
+/**
+ * The paid sum: a click turns it into an input where the manager types how much is paid in all. The difference is
+ * recorded as a payment (or, when the new sum is lower, as a refund), so the history of the money stays complete.
+ */
+const PaidField = ({ dealId, paid }: { dealId: Identifier; paid: number }) => {
+  const translate = useTranslate();
+  const notify = useNotify();
+  const queryClient = useQueryClient();
+  const dataProvider = useDataProvider<CrmDataProvider>();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select();
+  }, [editing]);
+
+  const save = async () => {
+    setEditing(false);
+    const total = parseInlineValue("number", text);
+    if (typeof total !== "number" || !Number.isInteger(total)) {
+      notify("crm.inline.invalid", { type: "warning" });
+      return;
+    }
+    const difference = total - paid;
+    if (difference === 0 || saving) return;
+    setSaving(true);
+    try {
+      await dataProvider.registerPayment({
+        dealId,
+        kind: difference > 0 ? "payment" : "refund",
+        amount: Math.abs(difference),
+        paidAt: toLocalInputValue(new Date()).slice(0, 10),
+        comment: translate("crm.payments.corrected_total"),
+        requestKey: newRequestKey(),
+      });
+      notify("crm.payments.created", { type: "success" });
+      await Promise.all(
+        ["deal_payments", "deals_finance"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    } catch (error: unknown) {
+      const code = error instanceof DealCommandError ? error.code : "unknown";
+      const view = describeCommandError(code);
+      notify(code === "unknown" ? "crm.payments.error" : view.messageKey, {
+        type: "error",
+        messageArgs: { code },
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col">
+      <span className="text-xs tracking-wide text-muted-foreground">
+        {translate("crm.payments.paid")}
+      </span>
+      {editing ? (
+        <input
+          ref={inputRef}
+          value={text}
+          inputMode="decimal"
+          aria-label={translate("crm.payments.paid")}
+          className="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
+          onChange={(event) => setText(event.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void save();
+            if (event.key === "Escape") setEditing(false);
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          title={translate("crm.inline.click_to_edit")}
+          className="-mx-1 rounded px-1 text-left text-sm hover:bg-muted focus-visible:bg-muted"
+          onClick={() => {
+            setText(String(paid));
+            setEditing(true);
+          }}
+        >
+          <span className="underline decoration-dotted underline-offset-4">
+            {formatRub(paid)}
+          </span>
+        </button>
+      )}
+    </div>
+  );
+};

@@ -66,6 +66,8 @@ export const InlineDealField = ({
         onSuccess: () => {
           notify("crm.inline.saved", { type: "success" });
           void queryClient.invalidateQueries({ queryKey: ["deals"] });
+          // the money block of the card shows the amount of the deal too
+          void queryClient.invalidateQueries({ queryKey: ["deals_finance"] });
         },
         onError: () => notify("crm.inline.error", { type: "error" }),
       },

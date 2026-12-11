@@ -1,6 +1,8 @@
-import { Paperclip } from "lucide-react";
+import { Download, Paperclip } from "lucide-react";
+import { useTranslate } from "ra-core";
 
 import type { AttachmentNote, ContactNote, DealNote } from "../types";
+import { downloadUrl } from "./downloadUrl";
 
 /**
  * Displays persisted note attachments in note show/list views.
@@ -11,6 +13,7 @@ import type { AttachmentNote, ContactNote, DealNote } from "../types";
  * @returns `null` when there are no attachments, otherwise attachment previews and links.
  */
 export const NoteAttachments = ({ note }: { note: ContactNote | DealNote }) => {
+  const translate = useTranslate();
   if (!note.attachments || note.attachments.length === 0) {
     return null;
   }
@@ -23,44 +26,46 @@ export const NoteAttachments = ({ note }: { note: ContactNote | DealNote }) => {
   );
 
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      {imageAttachments.length > 0 && (
-        <div className="grid grid-cols-4 gap-8">
-          {imageAttachments.map((attachment: AttachmentNote, index: number) => (
-            <div key={index}>
-              <a
-                href={attachment.src}
-                title={attachment.title}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <img
-                  src={attachment.src}
-                  alt={attachment.title}
-                  className="w-[200px] h-[100px] object-cover cursor-pointer object-left border border-border"
-                />
-              </a>
-            </div>
-          ))}
-        </div>
-      )}
-      {otherAttachments.length > 0 &&
-        otherAttachments.map((attachment: AttachmentNote, index: number) => (
-          <div key={index} className="flex items-center gap-2">
-            <Paperclip className="w-4 h-4" />
+    <div className="mt-2 flex flex-col gap-3">
+      {/* A picture is shown on the screen at once, in its own size up to the width of the card: no new tab. The
+          right button of the mouse (or a long press on a phone) saves it, and so does the link under it. */}
+      {imageAttachments.map((attachment: AttachmentNote, index: number) => (
+        <figure key={index} className="flex max-w-full flex-col gap-1">
+          <img
+            src={attachment.src}
+            alt={attachment.title}
+            loading="lazy"
+            className="max-h-[32rem] max-w-full self-start rounded border border-border object-contain"
+          />
+          <figcaption className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="break-all">{attachment.title}</span>
             <a
-              href={attachment.src}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:no-underline"
+              href={downloadUrl(attachment.src, attachment.title)}
+              download={attachment.title}
+              className="inline-flex items-center gap-1 text-primary underline hover:no-underline"
               onClick={(e) => e.stopPropagation()}
             >
-              {attachment.title}
+              <Download className="h-3.5 w-3.5" />
+              {translate("crm.attachments.download")}
             </a>
-          </div>
-        ))}
+          </figcaption>
+        </figure>
+      ))}
+      {/* A PDF and any other file opens in its own tab (a browser shows a PDF, and saves what it cannot show) */}
+      {otherAttachments.map((attachment: AttachmentNote, index: number) => (
+        <div key={index} className="flex items-center gap-2">
+          <Paperclip className="w-4 h-4" />
+          <a
+            href={attachment.src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:no-underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {attachment.title}
+          </a>
+        </div>
+      ))}
     </div>
   );
 };

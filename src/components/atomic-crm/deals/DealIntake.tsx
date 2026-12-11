@@ -25,6 +25,7 @@ import type { CrmDataProvider } from "../providers/types";
 import type { Deal, LeadPartner } from "../types";
 import { describeCommandError } from "./boardUtils";
 import { CallResultDialog } from "./CallResultDialog";
+import { DealContactFact } from "./DealContactFact";
 import { useGetIdentity } from "ra-core";
 import { useState } from "react";
 
@@ -124,6 +125,7 @@ export const DealIntake = ({ deal }: { deal: Deal }) => {
         )}
       </div>
       {deal.partner_id != null && <PartnerName id={deal.partner_id} />}
+      <DealContactFact ids={deal.contact_ids} />
       {utm.length > 0 && (
         <div className="flex min-w-0 flex-col">
           <span className="text-xs tracking-wide text-muted-foreground">

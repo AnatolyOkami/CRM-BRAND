@@ -16,7 +16,6 @@ import {
 } from "ra-core";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { EditButton } from "@/components/admin/edit-button";
-import { ReferenceArrayField } from "@/components/admin/reference-array-field";
 import { ReferenceField } from "@/components/admin/reference-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,7 +37,6 @@ import { useConfigurationContext } from "../root/ConfigurationContext";
 import { useGetSalesName } from "../sales/useGetSalesName";
 import type { Deal } from "../types";
 import { getReplyStatus } from "./boardUtils";
-import { ContactList } from "./ContactList";
 import { DealFinish } from "./DealFinish";
 import { DealHistory } from "./DealHistory";
 import { DealTasks } from "./DealTasks";
@@ -317,24 +315,8 @@ const DealShowContent = () => {
               data-direction="payment"
               className="m-4 rounded-lg border border-[var(--dir-border)] bg-[var(--dir-bg)] p-3"
             >
-              <DealPayments dealId={record.id} />
+              <DealPayments dealId={record.id} deal={record} />
               <PaymentReminder dealId={record.id} />
-            </div>
-          )}
-
-          {!!record.contact_ids?.length && (
-            <div className="m-4">
-              <div className="flex flex-col min-h-12 mr-10">
-                <span className="text-xs text-muted-foreground tracking-wide">
-                  {translate("resources.deals.fields.contact_ids")}
-                </span>
-                <ReferenceArrayField
-                  source="contact_ids"
-                  reference="contacts_summary"
-                >
-                  <ContactList />
-                </ReferenceArrayField>
-              </div>
             </div>
           )}
 
