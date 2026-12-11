@@ -3,6 +3,7 @@ import { MoreVertical } from "lucide-react";
 import {
   useDeleteWithUndoController,
   useGetRecordRepresentation,
+  useLocaleState,
   useNotify,
   useTranslate,
   useUpdate,
@@ -33,7 +34,14 @@ export const Task = ({
   showContact?: boolean;
 }) => {
   const isMobile = useIsMobile();
+  const [locale = "en"] = useLocaleState();
   const { taskTypes } = useConfigurationContext();
+  // the label of the type is shown before the text, unless the text already starts with it
+  const typeLabel =
+    task.type && task.type !== "none"
+      ? (taskTypes.find((taskType) => taskType.value === task.type)?.label ??
+        task.type)
+      : null;
   const notify = useNotify();
   const translate = useTranslate();
   const queryClient = useQueryClient();
@@ -104,18 +112,9 @@ export const Task = ({
           />
           <div className={`flex-grow ${task.done_date ? "line-through" : ""}`}>
             <div className="text-sm">
-              {task.type && task.type !== "none" && (
+              {typeLabel && !task.text?.startsWith(typeLabel) && (
                 <>
-                  <span className="font-semibold text-sm">
-                    {(() => {
-                      const matchedTaskType = taskTypes.find(
-                        (taskType) => taskType.value === task.type,
-                      );
-                      return matchedTaskType
-                        ? matchedTaskType.label
-                        : task.type;
-                    })()}
-                  </span>
+                  <span className="font-semibold text-sm">{typeLabel}</span>
                   &nbsp;
                 </>
               )}
@@ -124,7 +123,13 @@ export const Task = ({
             <div className="text-sm text-muted-foreground">
               {translate("resources.tasks.fields.due_short")}
               &nbsp;
-              <DateField source="due_date" record={task} showDate showTime />
+              <DateField
+                source="due_date"
+                record={task}
+                locales={locale}
+                showDate
+                showTime
+              />
               {showContact && (
                 <ReferenceField<TData, Contact>
                   source="contact_id"

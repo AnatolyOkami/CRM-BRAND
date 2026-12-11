@@ -128,7 +128,10 @@ export const DealColumn = ({
   const totalAmount = deals.reduce((sum, deal) => sum + (deal.amount ?? 0), 0);
 
   return (
-    <div data-board-stage={stage} className="flex w-72 shrink-0 flex-col pb-8">
+    <div
+      data-board-stage={stage}
+      className="flex w-[82vw] max-w-80 shrink-0 snap-center flex-col pb-8 md:w-72 md:snap-align-none"
+    >
       <BoardColumnHeader
         label={label}
         count={isPending ? "…" : (total ?? deals.length)}

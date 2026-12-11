@@ -154,7 +154,7 @@ export const BoardScroller = ({
   return (
     <div className="flex flex-col">
       <nav
-        className="flex gap-1 overflow-x-auto pb-2 md:hidden"
+        className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-2 overflow-x-auto bg-background/95 px-4 py-2 backdrop-blur md:hidden"
         aria-label="board groups"
       >
         {groups.map((group, index) => (
@@ -177,7 +177,7 @@ export const BoardScroller = ({
       <div
         ref={topBar}
         data-testid="board-top-scrollbar"
-        className="sticky top-0 z-10 overflow-x-scroll overflow-y-hidden bg-background [&::-webkit-scrollbar]:h-3 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/40 [&::-webkit-scrollbar-track]:bg-muted"
+        className="sticky top-0 z-10 hidden overflow-x-scroll md:block overflow-y-hidden bg-background [&::-webkit-scrollbar]:h-3 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/40 [&::-webkit-scrollbar-track]:bg-muted"
         onScroll={onTopScroll}
       >
         <div style={{ width, height: 1 }} />
@@ -187,7 +187,7 @@ export const BoardScroller = ({
         data-testid="board-content"
         data-board-content
         className={cn(
-          "min-h-[70vh] overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "min-h-[70vh] snap-x snap-mandatory overflow-x-auto pb-2 [scrollbar-width:none] md:snap-none [&::-webkit-scrollbar]:hidden",
           panning ? "cursor-grabbing select-none" : "cursor-grab",
         )}
         onScroll={onContentScroll}
@@ -195,7 +195,7 @@ export const BoardScroller = ({
       >
         <div
           ref={inner}
-          className="relative flex min-h-[70vh] w-max gap-6 pr-4"
+          className="relative flex min-h-[70vh] w-max gap-3 pr-4 md:gap-6"
         >
           {children}
         </div>

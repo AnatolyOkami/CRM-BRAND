@@ -66,7 +66,7 @@ export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="top-[4dvh] max-h-[92dvh] translate-y-0 overflow-y-auto p-4 lg:max-w-4xl">
+      <DialogContent className="top-[4dvh] max-h-[92dvh] translate-y-0 overflow-y-auto p-4 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:pt-[calc(1rem+env(safe-area-inset-top))] max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] lg:max-w-4xl">
         {id ? (
           <ShowBase id={id}>
             <DealShowContent />
