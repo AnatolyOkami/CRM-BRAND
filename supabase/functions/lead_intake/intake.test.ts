@@ -8,6 +8,7 @@ import {
   parseUtmField,
   publicApiUrl,
   isSiteFormCheck,
+  splitFormData,
   isValidKey,
   isValidSignature,
   leadFromSiteForm,
@@ -341,5 +342,23 @@ describe("files of the public form", () => {
     });
     expect(parseUtmField("not json")).toBeUndefined();
     expect(parseUtmField(undefined)).toBeUndefined();
+  });
+});
+
+describe("splitFormData", () => {
+  it("keeps every non-empty file whatever the field is called and drops empty file parts", () => {
+    const form = new FormData();
+    form.append("name", "Ольга");
+    form.append("files", new File(["a"], "a.png", { type: "image/png" }));
+    form.append(
+      "logo",
+      new File(["bb"], "logo.pdf", { type: "application/pdf" }),
+    );
+    form.append("files[]", new File([], "empty.txt"));
+
+    const { fields, files } = splitFormData(form);
+
+    expect(fields).toEqual({ name: "Ольга" });
+    expect(files.map((file) => file.name)).toEqual(["a.png", "logo.pdf"]);
   });
 });
