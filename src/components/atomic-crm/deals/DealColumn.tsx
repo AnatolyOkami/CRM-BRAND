@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Deal, DealFinanceRow, ProductionOrder, Task } from "../types";
+import { BoardColumnHeader } from "./BoardColumnHeader";
 import { DealCard, type DealCardViewer } from "./DealCard";
 import type { useDealBoardCommands } from "./useDealBoardCommands";
 
@@ -128,29 +129,27 @@ export const DealColumn = ({
 
   return (
     <div data-board-stage={stage} className="flex w-72 shrink-0 flex-col pb-8">
-      <div className="flex flex-col items-center">
-        <h3 className="text-base font-medium">
-          {label}
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {isPending ? "…" : (total ?? deals.length)}
-          </span>
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {allLoaded && totalAmount > 0
+      <BoardColumnHeader
+        label={label}
+        count={isPending ? "…" : (total ?? deals.length)}
+        subtitle={
+          allLoaded && totalAmount > 0
             ? totalAmount.toLocaleString("ru-RU", {
                 notation: "compact",
                 style: "currency",
                 currency,
                 maximumFractionDigits: 1,
               })
-            : " "}
-        </p>
-        {stage === "opportunity" && (queueTotal ?? 0) > 0 && (
-          <p className="text-xs font-medium text-destructive">
-            {translate("crm.board.unassigned_count", { count: queueTotal })}
-          </p>
-        )}
-      </div>
+            : null
+        }
+        note={
+          stage === "opportunity" && (queueTotal ?? 0) > 0 ? (
+            <p className="text-xs font-medium text-destructive">
+              {translate("crm.board.unassigned_count", { count: queueTotal })}
+            </p>
+          ) : null
+        }
+      />
       <Droppable droppableId={stage}>
         {(droppableProvided, snapshot) => (
           <div

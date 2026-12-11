@@ -167,6 +167,33 @@ describe("leadFromSiteForm", () => {
     });
   });
 
+  it("reads the request that the WordPress plugin sends: normalized fields plus the original ones", () => {
+    const lead = leadFromSiteForm(
+      {
+        "your-name": "Ольга",
+        "your-phone": "8 900 111-22-33",
+        "your-message": "Нужна вывеска",
+        name: "Ольга",
+        phone: "8 900 111-22-33",
+        message: "Нужна вывеска",
+        page_url: "https://brend.example/signs",
+        form_name: "Контакты",
+        utm_source: "yandex",
+        submission_id: "11111111-2222-3333-4444-555555555555",
+      },
+      "11111111-2222-3333-4444-555555555555",
+      code,
+    );
+    expect(lead).toEqual({
+      code,
+      submission_id: "11111111-2222-3333-4444-555555555555",
+      name: "Ольга",
+      contact: "8 900 111-22-33",
+      description: "Нужна вывеска\npage_url: https://brend.example/signs",
+      utm: { utm_source: "yandex" },
+    });
+  });
+
   it("falls back to the e-mail when the form has no phone", () => {
     const lead = leadFromSiteForm(
       { name: "Ира", email: "i@example.com" },

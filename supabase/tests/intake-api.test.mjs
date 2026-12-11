@@ -114,6 +114,33 @@ describe("intake_lead", () => {
     assert.equal(contact.phone_jsonb[0].number, "+7 900 000-11-22");
   });
 
+  it("puts the phone into the phone field whatever way it is typed", async () => {
+    const partner = await createPartner("Форматы телефона");
+    const cases = [
+      ["89001234567", "+7 900 123-45-67"],
+      ["8 (900) 123-45-67", "+7 900 123-45-67"],
+      ["9001234567", "+7 900 123-45-67"],
+      ["+79001234567", "+7 900 123-45-67"],
+      ["+7 900 123-45-67, Анна, звонить после 18:00", "+7 900 123-45-67"],
+      ["+380 44 123 45 67", "+380 44 123 45 67"],
+    ];
+    for (const [typed, stored] of cases) {
+      const res = await intake(partner.code, { p_contact: typed });
+      assert.equal(res.status, 200, `${typed}: ${JSON.stringify(res.body)}`);
+      const deal = (
+        await rest(SECRET, "GET", `/rest/v1/deals?id=eq.${res.body.deal_id}`)
+      ).body[0];
+      const contact = (
+        await rest(
+          SECRET,
+          "GET",
+          `/rest/v1/contacts?id=eq.${deal.contact_ids[0]}`,
+        )
+      ).body[0];
+      assert.equal(contact.phone_jsonb[0]?.number, stored, typed);
+    }
+  });
+
   it("creates one deal for a repeated and for a concurrent submission with the same id", async () => {
     const partner = await createPartner("Повтор");
     const args = {

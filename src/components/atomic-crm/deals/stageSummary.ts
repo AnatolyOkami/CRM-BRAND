@@ -1,26 +1,37 @@
 import type { StageSummaryRow } from "../types";
+import { BOARD_GROUPS, type BoardGroupId } from "./boardLayout";
 
-/** The stages shown over the board, in the order of the pipeline; the closed ones are not "in work". */
-const HIDDEN_STAGES = new Set(["lost"]);
+/** The old first pipeline: its deals that signed a contract still wait in the sales block. */
+const LEGACY_SALES_STAGES = ["contract-signed"];
 
-export type StageSummaryItem = StageSummaryRow & { label: string };
+export interface BlockSummary {
+  id: BoardGroupId;
+  count: number;
+  amount: number;
+}
+
+/** The deal stages that make up a block of the board; the workshops and the installation have none. */
+export const stagesOfBlock = (id: BoardGroupId): string[] => {
+  const group = BOARD_GROUPS.find((candidate) => candidate.id === id);
+  const stages = (group?.columns ?? []).flatMap((column) =>
+    column.kind === "stage" ? [column.stage] : [],
+  );
+  return id === "sales" ? [...stages, ...LEGACY_SALES_STAGES] : stages;
+};
 
 /**
- * Joins the numbers of the server with the stages of the configuration: every stage of the pipeline is listed,
- * with zeros when no deal sits in it, so the manager sees the whole funnel at a glance.
+ * The numbers over the board by block, not by stage: how many deals sit in the sales block, in the design
+ * block, and in the completed ones, with their amount. The blocks of the workshops and the installation
+ * come from their own cards and are counted elsewhere.
  */
-export const buildStageSummary = (
-  rows: StageSummaryRow[],
-  stages: { value: string; label: string }[],
-): StageSummaryItem[] =>
-  stages
-    .filter((stage) => !HIDDEN_STAGES.has(stage.value))
-    .map((stage) => {
-      const row = rows.find((candidate) => candidate.stage === stage.value);
-      return {
-        stage: stage.value,
-        label: stage.label,
-        count: row?.count ?? 0,
-        amount: row?.amount ?? 0,
-      };
-    });
+export const buildBlockSummary = (rows: StageSummaryRow[]): BlockSummary[] =>
+  BOARD_GROUPS.map((group) => {
+    // refused deals are not "completed work": they stay out of the numbers over the board
+    const stages = stagesOfBlock(group.id).filter((stage) => stage !== "lost");
+    const own = rows.filter((row) => stages.includes(row.stage));
+    return {
+      id: group.id,
+      count: own.reduce((sum, row) => sum + row.count, 0),
+      amount: own.reduce((sum, row) => sum + row.amount, 0),
+    };
+  });
